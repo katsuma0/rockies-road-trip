@@ -3052,8 +3052,11 @@ html.plotted #plot { display: none; }
   // floats over the full-bleed map: the card on the left and the dock at
   // the bottom on desktop, the title pill and the sheet on a phone.
   const FIT_PAD = 36;
-  // The End pill reaches about 50px right of the last fix.
+  // The End pill reaches about 50px right of the last fix. The Start pill
+  // is the wider word and reaches about 66px left of the first, so its side
+  // keeps a little more.
   const END_LABEL_PAD = 56;
+  const START_LABEL_PAD = 72;
   const titleEl = document.getElementById('title');
   const reduceMotion = typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -3156,17 +3159,21 @@ html.plotted #plot { display: none; }
     // zoom, and a negative size comes out as zoom 19. So each step below
     // gives up some room until what is left is big enough to fit into.
     // The right side clears the zoom control and the End label, which
-    // sticks out to the right of the last fix; the bottom clears the
+    // sticks out to the right of the last fix, and when the trip starts at
+    // its west end, the left side clears the Start label the same way; the
+    // bottom clears the
     // attribution, and in the tight tries half the label's height too.
     // Dropping the title comes before ignoring the sheet, since a route
     // under the sheet is gone and one under the title's corner is not.
     const right = Math.max(END_LABEL_PAD, o.right + 8);
+    const labelLeft = startsWest ? START_LABEL_PAD : 0;
+    const left = Math.max(labelLeft, o.left + FIT_PAD);
     const bottom = o.bottom + o.attrib;
     const tries = [
-      [o.left + FIT_PAD, Math.max(FIT_PAD, o.top + 16), right, bottom + FIT_PAD],
-      [o.left + FIT_PAD, FIT_PAD, right, bottom + FIT_PAD],
-      [o.left + 8, o.top + 8, right, bottom + 12],
-      [o.left + 8, 8, right, bottom + 12],
+      [left, Math.max(FIT_PAD, o.top + 16), right, bottom + FIT_PAD],
+      [left, FIT_PAD, right, bottom + FIT_PAD],
+      [Math.max(labelLeft, o.left + 8), o.top + 8, right, bottom + 12],
+      [Math.max(labelLeft, o.left + 8), 8, right, bottom + 12],
       [FIT_PAD, FIT_PAD, FIT_PAD, FIT_PAD]
     ];
     for (let t = 0; t < tries.length; t++) {
@@ -3245,6 +3252,10 @@ html.plotted #plot { display: none; }
 
   const latlngs = TRIP.points.map(function (p) { return [p[0], p[1]]; });
   const trackBounds = L.latLngBounds(latlngs);
+  // The Start label hangs off the left of the first fix, so it only needs
+  // room of its own when that fix is near the west edge of the trip; a
+  // quarter of the width is well past where the usual padding covers it.
+  const startsWest = latlngs[0][1] - trackBounds.getWest() <= 0.25 * (trackBounds.getEast() - trackBounds.getWest());
 
   // During a fly Leaflet scales the SVG layers with a CSS transform and
   // redraws them only when it lands, so the 3px lines and the dots swell
