@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-page="trip">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1164,6 +1164,8 @@ html body.sheet-dragging #title { visibility: visible; transition: none; }
   transition: transform 0.42s var(--spring);
 }
 #days-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+/* A trip of a week or less has nothing folded away. */
+#days-more[hidden] { display: none; }
 #days {
   width: 100%;
   border-collapse: separate;
@@ -2612,6 +2614,24 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
   .seg button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
   .view-bar button.follow[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -5px; }
 }
+/* The way to the plot page, under the colophon's sentence. */
+#colophon .plot-link {
+  display: block;
+  width: fit-content;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  #colophon .plot-link:hover { text-decoration: underline; text-underline-offset: 2px; }
+}
+#colophon .plot-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 </style>
 </head>
 <body>
@@ -2731,7 +2751,7 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
     <h2 id="provinces-head" class="section-head">Time in each province</h2>
     <dl id="province-list"></dl>
   </section>
-  <p id="colophon">Built by hand: Python standard library for the data, Leaflet for the map, plain SVG for the charts.</p>
+  <p id="colophon">Built by hand: Python standard library for the data, Leaflet for the map, plain SVG for the charts. <a class="plot-link" href="plot.html">Plot your own trip</a></p>
 </aside>
 <div id="sheet-probe" aria-hidden="true"></div>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -2759,7 +2779,12 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
 (function () {
   'use strict';
 
-  const TRIP = JSON.parse(document.getElementById('trip-data').textContent);
+  // The whole page, run on a trip that is already worked out. The owner's
+  // page carries one from build.py and starts at once; plot.html carries
+  // none and starts once a file has been read in the browser. plotPage
+  // keeps that trip out of the address: a link to a view would open on a
+  // later visit that has no file to show it from.
+  function start(TRIP, plotPage) {
 
   // Leaflet comes from a CDN. Without it the page would be a blank map
   // box and dead controls, so it says what happened instead.
@@ -3159,6 +3184,9 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
       })
     };
   });
+  // A choice kept from another trip may be a reading this one lacks: a
+  // file plotted in the browser has no weather.
+  if (colourMode !== 'day' && !modeInfo[colourMode].dom) colourMode = 'day';
   // A mode with nothing to show, such as temperature on a build without
   // the weather file, is not offered.
   if (colourMode !== 'day' && !modeInfo[colourMode].dom) colourMode = 'day';
@@ -3324,6 +3352,9 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
   // Stats panel. Every number comes from the embedded JSON so the page can
   // never drift from what build.py computed and printed.
   const totals = TRIP.totals;
+  // build.py's trip starts and ends at home. A file plotted in the
+  // browser could end anywhere, so its end is only the end.
+  const ENDS_AT_HOME = !(TRIP.meta && TRIP.meta.source === 'upload');
   // toLocaleString gives a hyphen, which sits low and short beside
   // tabular figures; a true minus matches them and is read as "minus".
   function minus(text) { return text.replace(/^-/, '\u2212'); }
@@ -3457,6 +3488,9 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
   const provNames = {};
   TRIP.provinces.forEach(function (prov) { provNames[prov.code] = prov.name; });
   const provinceList = document.getElementById('province-list');
+  // A track that leaves the five provinces build.py's borders know comes
+  // with no provinces at all, rather than wrong ones.
+  if (!TRIP.provinces.length) document.getElementById('provinces').hidden = true;
   const provMax = TRIP.provinces.reduce(function (m, p) { return Math.max(m, p.hours); }, 0) || 1;
   TRIP.provinces.forEach(function (prov) {
     // A div per pair is allowed inside a dl and gives the share bar a row.
@@ -3981,8 +4015,9 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
     row.appendChild(value);
     if (!spot) {
       // Every night of the trip has a spot; after the last one the drive
-      // ended at home.
-      value.textContent = 'Home';
+      // ended at home, or for a file plotted here, somewhere the track
+      // does not say.
+      value.textContent = ENDS_AT_HOME ? 'Home' : 'After the track ends';
     } else if (spot.off) {
       value.textContent = 'Not known, device off';
     } else {
@@ -4651,6 +4686,9 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
   const readEle = document.getElementById('readout-ele');
   const readTemp = document.getElementById('readout-temp');
   const WX = TRIP.wx || [];
+  // No weather at all, as for a file plotted in the browser: no slot for
+  // it either, rather than a dash that never changes.
+  if (!TRIP.wx) readTemp.hidden = true;
   const DEG = ' \u00b0C';
   const readKm = document.getElementById('readout-km');
   // Each reading is a number and a quieter unit, built once; playback
@@ -4915,7 +4953,7 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
   function tripEnd() {
     clearBeats();
     // Above the marker: the Start and End labels take its two sides there.
-    showBeat(textBeat('Home', 'after ' + totals.days + ' days'), 4000, 'top');
+    showBeat(textBeat(ENDS_AT_HOME ? 'Home' : 'The end', 'after ' + totals.days + (totals.days === 1 ? ' day' : ' days')), 4000, 'top');
     if (!map.getBounds().contains(trackBounds)) {
       endFitTimer = setTimeout(function () {
         endFitTimer = 0;
@@ -6222,9 +6260,11 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
     document.addEventListener('fullscreenchange', markFull);
     document.addEventListener('webkitfullscreenchange', markFull);
   }
-  barButton('Copy link to this view', 'Copy link', [['', [
-    'M6.9 9.1l2.2-2.2', 'M8.3 4.4l.9-.9a2.5 2.5 0 0 1 3.5 3.5l-.9.9', 'M7.7 11.6l-.9.9a2.5 2.5 0 0 1-3.5-3.5l.9-.9'
-  ]]], copyLink);
+  if (!plotPage) {
+    barButton('Copy link to this view', 'Copy link', [['', [
+      'M6.9 9.1l2.2-2.2', 'M8.3 4.4l.9-.9a2.5 2.5 0 0 1 3.5 3.5l-.9.9', 'M7.7 11.6l-.9.9a2.5 2.5 0 0 1-3.5-3.5l.9-.9'
+    ]]], copyLink);
+  }
 
   // Follow. While the trip plays the map glides along under the marker
   // so it stays in the middle of the open part of the map, rather than
@@ -6718,7 +6758,7 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
   }
   // A link pasted over this one, or edited by hand. The page's own
   // writes are replaceState, which sends no hashchange.
-  window.addEventListener('hashchange', function () { applyLink(readLink()); });
+  if (!plotPage) window.addEventListener('hashchange', function () { applyLink(readLink()); });
 
   function copyByCommand(text) {
     const back = document.activeElement;
@@ -7291,7 +7331,9 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
   (function () {
     const n = TRIP.days.length;
     const H = 16;
-    sparkSvg.setAttribute('viewBox', '0 0 ' + (n * 3 - 1) + ' ' + H);
+    // The bars stretch to the box, so a trip of a few days keeps room
+    // for a dozen and its bars stay thin, from the left.
+    sparkSvg.setAttribute('viewBox', '0 0 ' + (Math.max(n, 12) * 3 - 1) + ' ' + H);
     sparkSvg.setAttribute('preserveAspectRatio', 'none');
     TRIP.days.forEach(function (day, d) {
       const h = Math.max(1.5, day.km / kmMax * H);
@@ -7323,7 +7365,7 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
 
   // A link opens on its view at once, without the route drawing itself
   // first: whoever sent it meant that place, not the trip from the start.
-  const bootLink = readLink();
+  const bootLink = plotPage ? { day: null, at: null } : readLink();
   const linked = bootLink.day !== null || bootLink.at !== null;
   riseSurfaces();
   if (!linked) startReveal();
@@ -7336,7 +7378,7 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
     booting = false;
   }
   restHalo();
-  hashReady = true;
+  hashReady = !plotPage;
   // Desktop and tablet show the stats from the start. On a phone only the
   // title pill is in view, and it settles in on its own.
   if (getComputedStyle(handle).display === 'none') {
@@ -7351,6 +7393,9 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
       { opacity: 1, transform: 'none' }
     ], { duration: 420, easing: EASE_UI, fill: 'backwards' });
   }
+  }
+
+  start(JSON.parse(document.getElementById('trip-data').textContent), false);
 })();
 </script>
 </body>
