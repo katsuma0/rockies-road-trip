@@ -371,52 +371,6 @@ def province_visits(pts, steps):
     return visits
 
 
-def minutes_after(midnight, t):
-    """Minutes from a day's midnight, unrounded, so two days whose start
-    reads the same on the clock still have one that came first."""
-    return (t - midnight).total_seconds() / 60.0
-
-
-def find_records(days, nights, spans, dates, starts, own, tz):
-    """The days that stand out, plus the longest stay. Ties go to the
-    earlier day. Speeds are left out: from a fix every ten minutes they
-    say more about the gaps between fixes than about the driving."""
-    def pick(candidates, key, largest=True):
-        best = None
-        for d in candidates:
-            if best is None or (key(d) > key(best) if largest else key(d) < key(best)):
-                best = d
-        return best
-
-    moving = [d for d in range(len(days)) if starts[d] is not None]
-    # The start only counts for days with a drive of their own, so the
-    # end of the drive home at midnight is not the earliest start.
-    driven = [d for d in moving if own[d]]
-    midnight = [datetime(dt.year, dt.month, dt.day, tzinfo=tz) for dt in dates]
-    out = []
-
-    def add(key, label, value_text, day=None, idx=None):
-        out.append({"key": key, "label": label, "value_text": value_text, "day": day, "idx": idx})
-
-    # A track with no driving or no night stop has nothing to pick for some
-    # of these, and the page draws whichever records there are, so those
-    # are left out rather than stopping the build.
-    d = pick(moving, lambda d: days[d]["km"])
-    if d is not None:
-        add("longest_day", "Longest day", "%s km" % format(days[d]["km"], ",.1f"), d)
-    d = pick(moving, lambda d: days[d]["moving_h"])
-    if d is not None:
-        add("longest_wheel", "Most hours", "%.1f h" % days[d]["moving_h"], d)
-    d = pick(moving, lambda d: days[d]["gain_m"])
-    if d is not None:
-        add("most_climbing", "Most climbing", "%s m" % format(days[d]["gain_m"], ",d"), d)
-    # Picked on the exact minutes, so wall clock rounding cannot tie two.
-    d = pick(driven, lambda d: minutes_after(midnight[d], starts[d]), largest=False)
-    if d is not None:
-        add("earliest_start", "Earliest start", hhmm(starts[d]), d)
-    return out
-
-
 def compute(pts, tz, odometer_km=ODOMETER_KM):
     n = len(pts)
     if n < 2:
@@ -647,14 +601,10 @@ def compute(pts, tz, odometer_km=ODOMETER_KM):
     # The drive home ran past midnight, so the last two days have none.
     for di, dt in enumerate(dates):
         days[di]["night"] = next((k for k, (a, b) in enumerate(spans) if a <= dt <= b), None)
-    records = find_records(days, nights, spans, dates, starts, own, tz)
 
     return {"points": points, "days": days, "gaps": gaps, "nights": nights,
             "provinces": provinces, "province_visits": province_visits(pts, steps),
-            "records": records, "totals": totals}
-
-
-DEG = "\u00b0C"
+            "totals": totals}
 
 
 def add_weather(data, pts, path):
@@ -722,35 +672,7 @@ def add_weather(data, pts, path):
                 temps.append(per_point[i][0])
         spot["low"] = round(min(temps)) if temps else None
 
-    recs = data["records"]
-
-    def add(key, label, value_text, day, idx):
-        recs.append({"key": key, "label": label, "value_text": value_text, "day": day, "idx": idx})
-
-    def day_of_night(k):
-        return next((d for d, day in enumerate(days) if day.get("night") == k), None)
-
-    lows = [(s["low"], k) for k, s in enumerate(data["nights"]) if s["low"] is not None]
-    if lows:
-        low, k = min(lows)
-        add("coldest_night", "Coldest night", "%d %s" % (low, DEG), day_of_night(k), data["nights"][k]["idx"])
-    have = [i for i, w in enumerate(per_point) if w]
-    if have:
-        i = max(have, key=lambda i: per_point[i][0])
-        add("warmest", "Warmest reading", "%d %s" % (round(per_point[i][0]), DEG), data["points"][i][5], i)
-        frost = next((i for i in have if per_point[i][0] <= 0), None)
-        if frost is not None:
-            add("first_frost", "First frost", "%d %s" % (round(per_point[frost][0]), DEG),
-                data["points"][frost][5], frost)
-        windy = [i for i in have if per_point[i][1] is not None]
-        if windy:
-            i = max(windy, key=lambda i: per_point[i][1])
-            add("windiest", "Windiest reading", "%d km/h" % round(per_point[i][1]), data["points"][i][5], i)
-    wet = [d for d, day in enumerate(days) if day["wx"] and day["wx"]["precip_mm"]]
-    if wet:
-        d = max(wet, key=lambda d: days[d]["wx"]["precip_mm"])
-        add("wettest", "Wettest day", "%.1f mm" % days[d]["wx"]["precip_mm"], d, None)
-    data["totals"]["wx_fixes"] = len(have)
+    data["totals"]["wx_fixes"] = sum(1 for w in per_point if w)
     data["totals"]["wx_stations"] = len(wx["stations"])
 
 
@@ -783,10 +705,6 @@ def print_summary(data, dropped_dup, dropped_home, trim_km):
         "%s %.0f h" % (p["name"], p["hours"]) for p in data["provinces"]))
     print("province visits in order: " + ", ".join(
         "%s %.0f h" % (v["code"], v["hours"]) for v in data["province_visits"]))
-    print("records:")
-    for r in data["records"]:
-        when = data["days"][r["day"]]["label"] if r["day"] is not None else "-"
-        print("  %-26s %-15s %s" % (r["label"], r["value_text"], when))
     if "wx_fixes" in t:
         print("weather for %d of %d fixes from %d Environment Canada stations" % (
             t["wx_fixes"], t["points"], t["wx_stations"]))
