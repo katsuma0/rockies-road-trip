@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-page="__PAGE__">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1164,6 +1164,8 @@ html body.sheet-dragging #title { visibility: visible; transition: none; }
   transition: transform 0.42s var(--spring);
 }
 #days-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+/* A trip of a week or less has nothing folded away. */
+#days-more[hidden] { display: none; }
 #days {
   width: 100%;
   border-collapse: separate;
@@ -2612,9 +2614,269 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
   .seg button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
   .view-bar button.follow[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -5px; }
 }
+/* The way to the plot page, under the colophon's sentence. */
+#colophon .plot-link {
+  display: block;
+  width: fit-content;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  #colophon .plot-link:hover { text-decoration: underline; text-underline-offset: 2px; }
+}
+#colophon .plot-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+/*<plot>*/
+/* plot.html before a file is read: the landing card alone on the plain
+   map colour, scrolling as a page. The map, the dock and the stats wait
+   behind it, empty, until a trip is worked out. */
+html[data-page="plot"]:not(.plotted) body {
+  display: block;
+  height: auto;
+  min-height: 100vh;
+  overflow: auto;
+}
+html[data-page="plot"]:not(.plotted) body::before,
+html[data-page="plot"]:not(.plotted) body > :not(#plot) { display: none !important; }
+html.plotted #plot { display: none; }
+#plot {
+  padding: calc(16px + env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+}
+.plot-card {
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 0 0 20px;
+  border-radius: var(--r-card);
+}
+/* A flat page has nothing under the glass to blur. */
+.plot-card.glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.plot-head { display: flex; align-items: center; gap: 12px; padding: 20px var(--gut) 4px; }
+.plot-head .mark { width: 32px; height: 32px; padding: 7px; }
+.plot-head h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.2; }
+.plot-card p, .plot-card li { font-size: 14px; line-height: 1.5; }
+.plot-lede { margin: 12px var(--gut) 0; }
+.plot-card a { color: var(--accent); text-underline-offset: 2px; }
+.plot-private {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 12px var(--gut) 0;
+  color: var(--muted);
+}
+.plot-private svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* The one thing to do on the page, so the one box: the whole of it is
+   the file picker, and a file dragged anywhere over the page lights it. */
+.plot-drop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 168px;
+  margin: 20px var(--gut) 0;
+  padding: 20px;
+  border: 1.5px dashed var(--faint);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease), transform 0.42s var(--spring);
+}
+.plot-drop svg {
+  width: 32px;
+  height: 32px;
+  margin-bottom: 2px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.plot-drop .big { font-size: 17px; font-weight: 600; color: var(--accent); }
+.plot-drop .small { max-width: 34em; font-size: 13px; line-height: 1.45; color: var(--muted); }
+@media (hover: hover) {
+  .plot-drop:hover { border-color: var(--accent); background: var(--accent-soft); }
+}
+.plot-drop:active { transform: scale(0.985); }
+.plot-drop.over { border-color: var(--accent); border-style: solid; background: var(--accent-soft); }
+.plot-drop:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.plot-drop[aria-busy="true"] { cursor: progress; }
+.plot-drop[aria-busy="true"] svg { animation: plot-busy 1s var(--ease) infinite alternate; }
+@keyframes plot-busy { to { transform: translateY(-3px); opacity: 0.5; } }
+.plot-error {
+  margin: 12px var(--gut) 0;
+  padding: 10px 14px;
+  border-radius: var(--r-sm);
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+  color: var(--text);
+}
+.plot-error[hidden] { display: none; }
+.plot-opts { margin: 8px 0 0; padding: 0 var(--gut); border: 0; min-width: 0; }
+.plot-opts legend { float: left; width: 100%; padding: 24px 0 8px; }
+.plot-opts .opt {
+  clear: both;
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  border-top: 1px solid var(--hairline);
+}
+.plot-opts .name { font-size: 13px; font-weight: 600; }
+.plot-opts .field { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.plot-opts .u { font-size: 13px; color: var(--muted); }
+.plot-opts input {
+  box-sizing: border-box;
+  height: 36px;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid var(--track);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.plot-opts input[type="text"] { width: 100%; }
+.plot-opts input[type="number"] { flex: none; width: 88px; }
+.plot-opts input::placeholder { color: var(--muted); opacity: 1; }
+.plot-opts input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+.plot-opts .hint { margin: 4px 0 0; padding-top: 10px; border-top: 1px solid var(--hairline); font-size: 12px; color: var(--muted); }
+.plot-demo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(100% - 2 * var(--gut));
+  height: 40px;
+  margin: 20px auto 0;
+  padding: 0 16px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease), transform 0.42s var(--spring);
+}
+@media (hover: hover) {
+  .plot-demo:hover { background: var(--accent-soft); border-color: transparent; }
+}
+.plot-demo:active { transform: scale(0.96); }
+.plot-demo:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.plot-steps { padding: 0 var(--gut); }
+.plot-steps h3 { margin: 16px 0 4px; font-size: 14px; font-weight: 600; }
+.plot-steps h3:first-child { margin-top: 0; }
+.plot-steps ol { margin: 0; padding-left: 20px; }
+.plot-steps li { padding-left: 2px; }
+.plot-steps li + li { margin-top: 2px; }
+.plot-steps p { margin: 6px 0 0; }
+.plot-steps .note { font-size: 13px; color: var(--muted); }
+.plot-card code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.plot-tz { margin: 24px var(--gut) 0; padding-top: 12px; border-top: 1px solid var(--hairline); font-size: 13px; color: var(--muted); }
+@media (min-width: 768px) {
+  #plot { padding-top: 48px; }
+  .plot-head { padding-top: 28px; }
+  .plot-head h1 { font-size: 26px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plot-drop, .plot-demo { transition: none; }
+  .plot-drop[aria-busy="true"] svg { animation: none; opacity: 0.5; }
+}
+/*</plot>*/
 </style>
 </head>
 <body>
+<!--<plot>-->
+<main id="plot" aria-labelledby="plot-title">
+  <div class="plot-card glass">
+    <header class="plot-head">
+      <svg class="mark" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+        <path d="M3.5 11.2c1.6-3.4 3.6-.6 5-3.2s2.4-3.4 4-2.6"></path>
+        <circle cx="3.5" cy="12.3" r="1.7"></circle>
+        <circle cx="12.6" cy="4.6" r="1.7"></circle>
+      </svg>
+      <h1 id="plot-title">Plot your own trip</h1>
+    </header>
+    <p class="plot-lede">Give this page a track from a Garmin and it draws it the way it draws <a href="index.html">my trip</a>: the route by day, the climbs, the nights and the records.</p>
+    <p class="plot-private">
+      <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="3" y="7" width="10" height="7" rx="1.6"></rect><path d="M5.3 7V5.2a2.7 2.7 0 0 1 5.4 0V7"></path></svg>
+      <span>The file never leaves your browser. It is read and drawn on this page; nothing is uploaded and nothing is kept.</span>
+    </p>
+    <label id="plot-drop" class="plot-drop">
+      <input id="plot-file" class="vh" type="file" multiple accept=".gpx,.kml,.tcx,.fit,.zip">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 15.5V4.5M7.5 9 12 4.5 16.5 9"></path><path d="M4.5 14.5v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"></path></svg>
+      <span class="big">Choose files</span>
+      <span class="small">or drop them here. GPX, KML, TCX, FIT, or the zip Garmin Connect gives. Several files are joined in time order.</span>
+    </label>
+    <p id="plot-error" class="plot-error" role="alert" hidden></p>
+    <fieldset class="plot-opts">
+      <legend class="section-label">Options</legend>
+      <label class="opt" for="plot-name"><span class="name">Title</span>
+        <input id="plot-name" type="text" maxlength="80" autocomplete="off" placeholder="From the file">
+      </label>
+      <label class="opt" for="plot-trim"><span class="name">Trim</span>
+        <span class="field"><input id="plot-trim" type="number" inputmode="decimal" min="0" max="50" step="0.1" value="1.5"><span class="u">km around the start</span></span>
+      </label>
+      <label class="opt" for="plot-odo"><span class="name">Odometer</span>
+        <span class="field"><input id="plot-odo" type="number" inputmode="decimal" min="0" step="0.1" placeholder="Off"><span class="u">km at the end of the trip</span></span>
+      </label>
+      <p class="hint">The trim drops every fix that close to the first one, so a trip that starts at home does not show where home is. 0 keeps every fix. A fix every few minutes cuts corners and comes out short; an odometer reading scales every distance so the total matches it.</p>
+    </fieldset>
+    <button id="plot-demo" class="plot-demo" type="button">Try it with my trip</button>
+    <h2 class="section-head">Getting the file out of Garmin</h2>
+    <div class="plot-steps">
+      <h3>inReach, on the Explore website</h3>
+      <ol>
+        <li>Sign in at explore.garmin.com and open Map.</li>
+        <li>In the list on the left, find the collection that holds the trip, or the tracks themselves.</li>
+        <li>Open its menu and pick Export, then GPX if it is offered, or KML. Both work here.</li>
+      </ol>
+      <h3>inReach, through MapShare</h3>
+      <ol>
+        <li>In Explore, open the MapShare settings and copy the address of the raw KML feed. It looks like <code>share.garmin.com/Feed/Share/YourName</code>.</li>
+        <li>Add the dates of the trip to it: <code>?d1=2026-09-05T00:00z&amp;d2=2026-10-09T00:00z</code>.</li>
+        <li>Open that address in the browser and save what comes back as a .kml file. A MapShare with a password asks for it first.</li>
+      </ol>
+      <p class="note">That feed carries your name and the device IMEI on every point. Nothing here reads them, but keep the file out of anything you post.</p>
+      <h3>Garmin Connect, on the website</h3>
+      <ol>
+        <li>Sign in at connect.garmin.com and open the activity.</li>
+        <li>Open the gear menu at its top right; on some layouts it is a three-dot menu.</li>
+        <li>Pick Export to GPX or Export to TCX. Export Original gives a zip with a .fit file in it, and the zip works here as it is.</li>
+      </ol>
+      <p class="note">A trip of several activities is one plot: pick or drop all of them at once.</p>
+      <h3>Anything else</h3>
+      <p>A GPX from any app or device works if every point has a time. A planned route has none, so it will not plot.</p>
+    </div>
+    <p class="plot-tz">Days split at midnight in your browser's time zone, <span id="plot-tz">UTC</span>, and every time on the page is in it.</p>
+  </div>
+</main>
+<!--</plot>-->
 <header id="title" class="glass">
   <svg class="mark" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
     <path d="M3.5 11.2c1.6-3.4 3.6-.6 5-3.2s2.4-3.4 4-2.6"></path>
@@ -2731,7 +2993,12 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
     <h2 id="provinces-head" class="section-head">Time in each province</h2>
     <dl id="province-list"></dl>
   </section>
-  <p id="colophon">Built by hand: Python standard library for the data, Leaflet for the map, plain SVG for the charts.</p>
+  <!--<trip>-->
+  <p id="colophon">Built by hand: Python standard library for the data, Leaflet for the map, plain SVG for the charts. <a class="plot-link" href="plot.html">Plot your own trip</a></p>
+  <!--</trip>-->
+  <!--<plot>-->
+  <p id="colophon">Drawn in this browser from your file. Nothing was uploaded and nothing is kept: a reload clears it. <button id="plot-again" class="plot-link" type="button">Plot another file</button></p>
+  <!--</plot>-->
 </aside>
 <div id="sheet-probe" aria-hidden="true"></div>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -2759,7 +3026,12 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
 (function () {
   'use strict';
 
-  const TRIP = JSON.parse(document.getElementById('trip-data').textContent);
+  // The whole page, run on a trip that is already worked out. The owner's
+  // page carries one from build.py and starts at once; plot.html carries
+  // none and starts once a file has been read in the browser. plotPage
+  // keeps that trip out of the address: a link to a view would open on a
+  // later visit that has no file to show it from.
+  function start(TRIP, plotPage) {
 
   // Leaflet comes from a CDN. Without it the page would be a blank map
   // box and dead controls, so it says what happened instead.
@@ -2789,8 +3061,11 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
   // floats over the full-bleed map: the card on the left and the dock at
   // the bottom on desktop, the title pill and the sheet on a phone.
   const FIT_PAD = 36;
-  // The End pill reaches about 50px right of the last fix.
+  // The End pill reaches about 50px right of the last fix. The Start pill
+  // is the wider word and reaches about 66px left of the first, so its side
+  // keeps a little more.
   const END_LABEL_PAD = 56;
+  const START_LABEL_PAD = 72;
   const titleEl = document.getElementById('title');
   const reduceMotion = typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2893,17 +3168,21 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
     // zoom, and a negative size comes out as zoom 19. So each step below
     // gives up some room until what is left is big enough to fit into.
     // The right side clears the zoom control and the End label, which
-    // sticks out to the right of the last fix; the bottom clears the
+    // sticks out to the right of the last fix, and when the trip starts at
+    // its west end, the left side clears the Start label the same way; the
+    // bottom clears the
     // attribution, and in the tight tries half the label's height too.
     // Dropping the title comes before ignoring the sheet, since a route
     // under the sheet is gone and one under the title's corner is not.
     const right = Math.max(END_LABEL_PAD, o.right + 8);
+    const labelLeft = startsWest ? START_LABEL_PAD : 0;
+    const left = Math.max(labelLeft, o.left + FIT_PAD);
     const bottom = o.bottom + o.attrib;
     const tries = [
-      [o.left + FIT_PAD, Math.max(FIT_PAD, o.top + 16), right, bottom + FIT_PAD],
-      [o.left + FIT_PAD, FIT_PAD, right, bottom + FIT_PAD],
-      [o.left + 8, o.top + 8, right, bottom + 12],
-      [o.left + 8, 8, right, bottom + 12],
+      [left, Math.max(FIT_PAD, o.top + 16), right, bottom + FIT_PAD],
+      [left, FIT_PAD, right, bottom + FIT_PAD],
+      [Math.max(labelLeft, o.left + 8), o.top + 8, right, bottom + 12],
+      [Math.max(labelLeft, o.left + 8), 8, right, bottom + 12],
       [FIT_PAD, FIT_PAD, FIT_PAD, FIT_PAD]
     ];
     for (let t = 0; t < tries.length; t++) {
@@ -2982,6 +3261,10 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
 
   const latlngs = TRIP.points.map(function (p) { return [p[0], p[1]]; });
   const trackBounds = L.latLngBounds(latlngs);
+  // The Start label hangs off the left of the first fix, so it only needs
+  // room of its own when that fix is near the west edge of the trip; a
+  // quarter of the width is well past where the usual padding covers it.
+  const startsWest = latlngs[0][1] - trackBounds.getWest() <= 0.25 * (trackBounds.getEast() - trackBounds.getWest());
 
   // During a fly Leaflet scales the SVG layers with a CSS transform and
   // redraws them only when it lands, so the 3px lines and the dots swell
@@ -3159,6 +3442,9 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
       })
     };
   });
+  // A choice kept from another trip may be a reading this one lacks: a
+  // file plotted in the browser has no weather.
+  if (colourMode !== 'day' && !modeInfo[colourMode].dom) colourMode = 'day';
   // A mode with nothing to show, such as temperature on a build without
   // the weather file, is not offered.
   if (colourMode !== 'day' && !modeInfo[colourMode].dom) colourMode = 'day';
@@ -3324,6 +3610,9 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
   // Stats panel. Every number comes from the embedded JSON so the page can
   // never drift from what build.py computed and printed.
   const totals = TRIP.totals;
+  // build.py's trip starts and ends at home. A file plotted in the
+  // browser could end anywhere, so its end is only the end.
+  const ENDS_AT_HOME = !(TRIP.meta && TRIP.meta.source === 'upload');
   // toLocaleString gives a hyphen, which sits low and short beside
   // tabular figures; a true minus matches them and is read as "minus".
   function minus(text) { return text.replace(/^-/, '\u2212'); }
@@ -3457,6 +3746,9 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
   const provNames = {};
   TRIP.provinces.forEach(function (prov) { provNames[prov.code] = prov.name; });
   const provinceList = document.getElementById('province-list');
+  // A track that leaves the five provinces build.py's borders know comes
+  // with no provinces at all, rather than wrong ones.
+  if (!TRIP.provinces.length) document.getElementById('provinces').hidden = true;
   const provMax = TRIP.provinces.reduce(function (m, p) { return Math.max(m, p.hours); }, 0) || 1;
   TRIP.provinces.forEach(function (prov) {
     // A div per pair is allowed inside a dl and gives the share bar a row.
@@ -3981,8 +4273,9 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
     row.appendChild(value);
     if (!spot) {
       // Every night of the trip has a spot; after the last one the drive
-      // ended at home.
-      value.textContent = 'Home';
+      // ended at home, or for a file plotted here, somewhere the track
+      // does not say.
+      value.textContent = ENDS_AT_HOME ? 'Home' : 'After the track ends';
     } else if (spot.off) {
       value.textContent = 'Not known, device off';
     } else {
@@ -4651,6 +4944,9 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
   const readEle = document.getElementById('readout-ele');
   const readTemp = document.getElementById('readout-temp');
   const WX = TRIP.wx || [];
+  // No weather at all, as for a file plotted in the browser: no slot for
+  // it either, rather than a dash that never changes.
+  if (!TRIP.wx) readTemp.hidden = true;
   const DEG = ' \u00b0C';
   const readKm = document.getElementById('readout-km');
   // Each reading is a number and a quieter unit, built once; playback
@@ -4915,7 +5211,7 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
   function tripEnd() {
     clearBeats();
     // Above the marker: the Start and End labels take its two sides there.
-    showBeat(textBeat('Home', 'after ' + totals.days + ' days'), 4000, 'top');
+    showBeat(textBeat(ENDS_AT_HOME ? 'Home' : 'The end', 'after ' + totals.days + (totals.days === 1 ? ' day' : ' days')), 4000, 'top');
     if (!map.getBounds().contains(trackBounds)) {
       endFitTimer = setTimeout(function () {
         endFitTimer = 0;
@@ -6222,9 +6518,11 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
     document.addEventListener('fullscreenchange', markFull);
     document.addEventListener('webkitfullscreenchange', markFull);
   }
-  barButton('Copy link to this view', 'Copy link', [['', [
-    'M6.9 9.1l2.2-2.2', 'M8.3 4.4l.9-.9a2.5 2.5 0 0 1 3.5 3.5l-.9.9', 'M7.7 11.6l-.9.9a2.5 2.5 0 0 1-3.5-3.5l.9-.9'
-  ]]], copyLink);
+  if (!plotPage) {
+    barButton('Copy link to this view', 'Copy link', [['', [
+      'M6.9 9.1l2.2-2.2', 'M8.3 4.4l.9-.9a2.5 2.5 0 0 1 3.5 3.5l-.9.9', 'M7.7 11.6l-.9.9a2.5 2.5 0 0 1-3.5-3.5l.9-.9'
+    ]]], copyLink);
+  }
 
   // Follow. While the trip plays the map glides along under the marker
   // so it stays in the middle of the open part of the map, rather than
@@ -6718,7 +7016,7 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
   }
   // A link pasted over this one, or edited by hand. The page's own
   // writes are replaceState, which sends no hashchange.
-  window.addEventListener('hashchange', function () { applyLink(readLink()); });
+  if (!plotPage) window.addEventListener('hashchange', function () { applyLink(readLink()); });
 
   function copyByCommand(text) {
     const back = document.activeElement;
@@ -7291,7 +7589,9 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
   (function () {
     const n = TRIP.days.length;
     const H = 16;
-    sparkSvg.setAttribute('viewBox', '0 0 ' + (n * 3 - 1) + ' ' + H);
+    // The bars stretch to the box, so a trip of a few days keeps room
+    // for a dozen and its bars stay thin, from the left.
+    sparkSvg.setAttribute('viewBox', '0 0 ' + (Math.max(n, 12) * 3 - 1) + ' ' + H);
     sparkSvg.setAttribute('preserveAspectRatio', 'none');
     TRIP.days.forEach(function (day, d) {
       const h = Math.max(1.5, day.km / kmMax * H);
@@ -7323,7 +7623,7 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
 
   // A link opens on its view at once, without the route drawing itself
   // first: whoever sent it meant that place, not the trip from the start.
-  const bootLink = readLink();
+  const bootLink = plotPage ? { day: null, at: null } : readLink();
   const linked = bootLink.day !== null || bootLink.at !== null;
   riseSurfaces();
   if (!linked) startReveal();
@@ -7336,7 +7636,7 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
     booting = false;
   }
   restHalo();
-  hashReady = true;
+  hashReady = !plotPage;
   // Desktop and tablet show the stats from the start. On a phone only the
   // title pill is in view, and it settles in on its own.
   if (getComputedStyle(handle).display === 'none') {
@@ -7351,6 +7651,1016 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
       { opacity: 1, transform: 'none' }
     ], { duration: 420, easing: EASE_UI, fill: 'backwards' });
   }
+  }
+
+  /*<trip>*/
+  start(JSON.parse(document.getElementById('trip-data').textContent), false);
+  /*</trip>*/
+  /*<plot>*/
+  // plot.html: read a track in the browser and work it out the way
+  // build.py does, then start the page on it. plotCore holds no page
+  // state, so the parity check can run it on its own. Nothing in here
+  // sends anything anywhere: the file is read from the picker or the
+  // drop, worked out in memory and handed to start().
+  const plotCore = (function () {
+    // build.py's constants, one for one. The README explains each.
+    const EARTH_RADIUS_M = 6371008.8;
+    const MIN_STEP_M = 20;
+    const MOVING_KMH = 5;
+    const MOVING_MAX_GAP_H = 3;
+    const GAP_H = 6;
+    const MEDIAN_WINDOW = 5;
+    const ELEV_THRESHOLD_M = 10;
+    const STAY_RADIUS_M = 300;
+    const STAY_MIN_H = 6;
+    const NIGHT_HOUR = 3;
+    const MIN_DRIVE_H = 0.5;
+    // The inReach logs every ten minutes, which is what the 20 m floor
+    // was set for. A watch or a bike computer logs every second, every
+    // step would fall under the floor and the trip would come out as no
+    // distance at all. So a track whose fixes are mostly under DENSE_S
+    // apart keeps one fix every THIN_S; a sparser one, the inReach's
+    // included, is left as it is.
+    const DENSE_S = 30;
+    const THIN_S = 60;
+    const DAY_S = 86400;
+    const RAD = Math.PI / 180;
+    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const PROVINCES = { ON: 'Ontario', MB: 'Manitoba', SK: 'Saskatchewan', AB: 'Alberta', BC: 'British Columbia' };
+    const ON_MB_LON = -95.153;
+    const AB_SK_LON = -110.0;
+    const MB_SK_LINE = [[49.0, -101.36], [50.9, -101.45], [52.0, -101.6], [53.0, -101.75], [55.0, -102.0], [60.0, -102.0]];
+    const AB_BC_LINE = [[49.0, -114.07], [49.63, -114.68], [50.6, -115.3], [51.45, -116.3],
+      [52.3, -117.6], [52.9, -118.4], [53.8, -120.0], [60.0, -120.0]];
+    // build.py's borders only split the five provinces from each other and
+    // call everything east of Manitoba Ontario. So the provinces are only
+    // named when every fix sits inside this rough outline of the five, as
+    // [lon, lat]: the 49th parallel and the Great Lakes to the south, the
+    // Ottawa River and the 79.5th meridian to the east, Hudson Bay and the
+    // 60th parallel to the north, the Alaska panhandle and the Pacific to
+    // the west. Good to a few kilometres, like the borders themselves.
+    const COVERED = [
+      [-126.0, 48.2], [-123.25, 48.25], [-123.25, 48.65], [-123.0, 48.8], [-123.3, 49.0],
+      [-95.153, 49.0], [-95.153, 49.38], [-94.8, 48.65], [-93.4, 48.55], [-92.0, 48.3], [-90.0, 48.1],
+      [-89.6, 48.0], [-88.4, 48.3], [-85.0, 46.9], [-84.6, 46.5], [-84.1, 46.2], [-83.6, 46.1],
+      [-82.5, 45.3], [-82.4, 43.0], [-82.5, 42.6], [-83.1, 42.3], [-83.15, 42.0], [-82.5, 41.7],
+      [-81.0, 42.2], [-79.8, 42.5], [-78.9, 42.9], [-79.05, 43.25], [-79.2, 43.45], [-76.8, 43.6],
+      [-76.4, 44.1], [-75.8, 44.4], [-75.0, 44.95], [-74.7, 45.0], [-74.32, 45.2], [-74.45, 45.6],
+      [-75.7, 45.5], [-76.3, 45.47], [-77.1, 45.88], [-77.5, 46.15], [-77.9, 46.25], [-78.3, 46.3],
+      [-78.7, 46.35], [-79.1, 46.75], [-79.45, 47.1], [-79.52, 47.5], [-79.52, 51.5], [-82.3, 52.95], [-87.0, 55.9], [-89.0, 56.9], [-92.5, 57.2],
+      [-94.2, 58.8], [-94.8, 60.0], [-139.05, 60.0], [-133.4, 58.4], [-130.0, 55.9], [-130.6, 54.7],
+      [-133.5, 54.5], [-133.5, 51.5], [-128.5, 50.0]
+    ];
+
+    // A problem with the file, worded for whoever dropped it. Anything
+    // else that goes wrong is caught by the page and worded there.
+    function fail(message) {
+      const e = new Error(message);
+      e.friendly = true;
+      throw e;
+    }
+
+    // Python's round(): the nearest, and a tie to the even neighbour. A
+    // tie only happens when the value is exactly half way in binary, so
+    // the slow exact look is kept for those.
+    function pyRound(x, nd) {
+      const p = Math.pow(10, nd);
+      const y = Math.abs(x) * p;
+      if (Math.abs(y - Math.floor(y) - 0.5) > 1e-7) return Number(x.toFixed(nd)) + 0;
+      const s = Math.abs(x).toFixed(nd + 40);
+      const dot = s.indexOf('.');
+      if (!/^50*$/.test(s.slice(dot + 1 + nd))) return Number(x.toFixed(nd)) + 0;
+      const head = s.slice(0, nd ? dot + 1 + nd : dot);
+      let q = Number(head);
+      if (Number(head.charAt(head.length - 1)) % 2) q = Number((q + 1 / p).toFixed(nd));
+      return x < 0 && q ? -q : q;
+    }
+    // Python's '%.1f' and format(x, ',.1f') and ',d'.
+    function fixed(x, nd) { return pyRound(x, nd).toFixed(nd); }
+    function grouped(text) {
+      const neg = text.charAt(0) === '-';
+      const body = neg ? text.slice(1) : text;
+      const dot = body.indexOf('.');
+      const whole = dot < 0 ? body : body.slice(0, dot);
+      return (neg ? '-' : '') + whole.replace(/\B(?=(\d{3})+$)/g, ',') + (dot < 0 ? '' : body.slice(dot));
+    }
+
+    function haversine(a, b) {
+      const la1 = a.lat * RAD;
+      const lo1 = a.lon * RAD;
+      const la2 = b.lat * RAD;
+      const lo2 = b.lon * RAD;
+      const s1 = Math.sin((la2 - la1) / 2);
+      const s2 = Math.sin((lo2 - lo1) / 2);
+      const h = s1 * s1 + Math.cos(la1) * Math.cos(la2) * s2 * s2;
+      return 2 * EARTH_RADIUS_M * Math.asin(Math.sqrt(h));
+    }
+
+    // Wall clock seconds in a zone: the epoch plus the zone's offset at
+    // that moment. Days, nights and the hh:mm on the page all come from
+    // these, which is how build.py's datetimes in one zone compare too.
+    // An offset only changes on a quarter hour, so one lookup serves every
+    // fix in the same quarter hour.
+    function zoneClock(tz) {
+      const f = new Intl.DateTimeFormat('en-US', {
+        timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric',
+        hour: 'numeric', minute: 'numeric', second: 'numeric'
+      });
+      const seen = {};
+      return function (t) {
+        const q = Math.floor(t / 900);
+        let off = seen[q];
+        if (off === undefined) {
+          const p = {};
+          f.formatToParts(new Date(q * 900000)).forEach(function (x) { p[x.type] = x.value; });
+          off = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour) % 24,
+            Number(p.minute), Number(p.second)) / 1000 - q * 900;
+          seen[q] = off;
+        }
+        return t + off;
+      };
+    }
+    function dayOf(w) { return Math.floor(w / DAY_S); }
+    function dateOf(dn) { return new Date(dn * DAY_S * 1000); }
+    function dayLabel(dn) { const d = dateOf(dn); return MONTHS[d.getUTCMonth()] + ' ' + d.getUTCDate(); }
+    function isoDate(dn) { return dateOf(dn).toISOString().slice(0, 10); }
+    function two(n) { return (n < 10 ? '0' : '') + n; }
+    function hhmm(w) {
+      const s = Math.floor(w) - dayOf(w) * DAY_S;
+      return two(Math.floor(s / 3600)) + ':' + two(Math.floor(s / 60) % 60);
+    }
+
+    function rollingMedian(values, window) {
+      const half = Math.floor(window / 2);
+      const out = [];
+      for (let i = 0; i < values.length; i++) {
+        const chunk = values.slice(Math.max(0, i - half), i + half + 1).sort(function (a, b) { return a - b; });
+        const n = chunk.length;
+        const mid = n >> 1;
+        out.push(n % 2 ? chunk[mid] : (chunk[mid - 1] + chunk[mid]) / 2);
+      }
+      return out;
+    }
+
+    function oklchHex(L, C, h) {
+      function convert(C) {
+        const a = C * Math.cos(h * RAD);
+        const b = C * Math.sin(h * RAD);
+        const l = Math.pow(L + 0.3963377774 * a + 0.2158037573 * b, 3);
+        const m = Math.pow(L - 0.1055613458 * a - 0.0638541728 * b, 3);
+        const s = Math.pow(L - 0.0894841775 * a - 1.2914855480 * b, 3);
+        return [
+          4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+          -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+          -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
+        ];
+      }
+      function gamma(c) {
+        c = Math.min(1, Math.max(0, c));
+        return c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
+      }
+      let rgb = convert(C);
+      while (C > 0 && (Math.min.apply(null, rgb) < -0.002 || Math.max.apply(null, rgb) > 1.002)) {
+        C -= 0.005;
+        rgb = convert(C);
+      }
+      return '#' + rgb.map(function (c) { return two16(pyRound(gamma(c) * 255, 0)); }).join('');
+    }
+    function two16(v) { return (v < 16 ? '0' : '') + v.toString(16); }
+    function dayColours(n) {
+      if (n === 1) return [oklchHex(0.66, 0.16, 250)];
+      const out = [];
+      for (let i = 0; i < n; i++) out.push(oklchHex(0.66, 0.16, 250 - 250 * i / (n - 1)));
+      return out;
+    }
+
+    function lonOnLine(line, lat) {
+      if (lat <= line[0][0]) return line[0][1];
+      for (let k = 0; k < line.length - 1; k++) {
+        const a = line[k];
+        const b = line[k + 1];
+        if (a[0] <= lat && lat <= b[0]) return a[1] + (b[1] - a[1]) * (lat - a[0]) / (b[0] - a[0]);
+      }
+      return line[line.length - 1][1];
+    }
+    function province(lat, lon) {
+      if (lon > ON_MB_LON) return 'ON';
+      if (lon > lonOnLine(MB_SK_LINE, lat)) return 'MB';
+      if (lon > AB_SK_LON) return 'SK';
+      if (lon > lonOnLine(AB_BC_LINE, lat)) return 'AB';
+      return 'BC';
+    }
+    function covered(lat, lon) {
+      let inside = false;
+      for (let i = 0, j = COVERED.length - 1; i < COVERED.length; j = i++) {
+        const a = COVERED[i];
+        const b = COVERED[j];
+        if ((a[1] > lat) !== (b[1] > lat) && lon < (b[0] - a[0]) * (lat - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
+      }
+      return inside;
+    }
+
+    // --- Reading the files ---------------------------------------------
+
+    // ISO 8601 the way GPX, KML and TCX write it. A time with no zone is
+    // UTC, as build.py reads it; Date.parse would take it as local time.
+    const ISO = /^(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d)(?::(\d\d(?:\.\d+)?))?\s*(Z|[+-]\d\d(?::?\d\d)?)?$/i;
+    function parseTime(text) {
+      const m = ISO.exec(String(text === null || text === undefined ? '' : text).trim());
+      if (!m) return null;
+      let s = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5])) / 1000 +
+        (m[6] ? parseFloat(m[6]) : 0);
+      if (m[7] && m[7].toUpperCase() !== 'Z') {
+        const digits = m[7].slice(1).replace(':', '');
+        const off = Number(digits.slice(0, 2)) * 3600 + Number(digits.slice(2) || 0) * 60;
+        s += m[7].charAt(0) === '-' ? off : -off;
+      }
+      return isFinite(s) ? s : null;
+    }
+    function num(text) {
+      if (text === null || text === undefined) return null;
+      const t = String(text).trim();
+      if (!t) return null;
+      const v = Number(t);
+      return isFinite(v) ? v : null;
+    }
+    function kid(node, name) {
+      for (let c = node.firstElementChild; c; c = c.nextElementSibling) if (c.localName === name) return c;
+      return null;
+    }
+    function kidText(node, name) {
+      const k = kid(node, name);
+      return k ? k.textContent : null;
+    }
+    function each(list, fn) { for (let i = 0; i < list.length; i++) fn(list[i]); }
+    function addPoint(out, lat, lon, ele, t) {
+      if (lat === null || lon === null || Math.abs(lat) > 90 || Math.abs(lon) > 180) { out.noPlace++; return; }
+      if (t === null) { out.noTime++; return; }
+      out.pts.push({ t: t, lat: lat, lon: lon, ele: ele });
+    }
+    function setName(out, text) {
+      const t = (text || '').replace(/\s+/g, ' ').trim();
+      if (t && !out.name) out.name = t.slice(0, 80);
+    }
+
+    function readGpx(doc, out) {
+      ['trkpt', 'rtept'].forEach(function (tag) {
+        each(doc.getElementsByTagNameNS('*', tag), function (p) {
+          addPoint(out, num(p.getAttribute('lat')), num(p.getAttribute('lon')),
+            num(kidText(p, 'ele')), parseTime(kidText(p, 'time')));
+        });
+      });
+      const trk = doc.getElementsByTagNameNS('*', 'trk')[0];
+      const meta = doc.getElementsByTagNameNS('*', 'metadata')[0];
+      setName(out, (trk && kidText(trk, 'name')) || (meta && kidText(meta, 'name')));
+    }
+    // inReach exports one Point placemark per fix with a TimeStamp, plus a
+    // LineString with no times that is left out. Other apps write a
+    // gx:Track, with a when for each gx:coord.
+    function readKml(doc, out) {
+      each(doc.getElementsByTagNameNS('*', 'Placemark'), function (pm) {
+        const pt = kid(pm, 'Point');
+        if (!pt) return;
+        const c = String(kidText(pt, 'coordinates') || '').split(',');
+        const stamp = kid(pm, 'TimeStamp');
+        addPoint(out, num(c[1]), num(c[0]), c.length > 2 ? num(c[2]) : null,
+          stamp ? parseTime(kidText(stamp, 'when')) : null);
+      });
+      each(doc.getElementsByTagNameNS('*', 'Track'), function (tr) {
+        const whens = [];
+        const coords = [];
+        for (let c = tr.firstElementChild; c; c = c.nextElementSibling) {
+          if (c.localName === 'when') whens.push(c.textContent);
+          else if (c.localName === 'coord') coords.push(c.textContent);
+        }
+        coords.forEach(function (text, i) {
+          const v = text.trim().split(/\s+/);
+          addPoint(out, num(v[1]), num(v[0]), v.length > 2 ? num(v[2]) : null, i < whens.length ? parseTime(whens[i]) : null);
+        });
+      });
+      const docEl = doc.getElementsByTagNameNS('*', 'Document')[0];
+      setName(out, docEl && kidText(docEl, 'name'));
+    }
+    // A trackpoint with no position is a pause or the watch indoors; it is
+    // skipped without counting against the file.
+    function readTcx(doc, out) {
+      each(doc.getElementsByTagNameNS('*', 'Trackpoint'), function (tp) {
+        const pos = kid(tp, 'Position');
+        if (!pos) return;
+        addPoint(out, num(kidText(pos, 'LatitudeDegrees')), num(kidText(pos, 'LongitudeDegrees')),
+          num(kidText(tp, 'AltitudeMeters')), parseTime(kidText(tp, 'Time')));
+      });
+    }
+    function readXml(text, name, out) {
+      let doc = null;
+      try { doc = new DOMParser().parseFromString(text, 'application/xml'); } catch (err) { doc = null; }
+      if (!doc || !doc.documentElement || doc.getElementsByTagName('parsererror').length) {
+        fail(name + ' is not well formed XML, so I could not read it as GPX, KML or TCX. It may be cut short.');
+      }
+      const root = doc.documentElement.localName;
+      if (root === 'gpx') readGpx(doc, out);
+      else if (root === 'kml') readKml(doc, out);
+      else if (root === 'TrainingCenterDatabase') readTcx(doc, out);
+      else fail(name + ' is XML but not GPX, KML or TCX.');
+    }
+
+    // FIT, Garmin's binary format. Only the record messages matter: each
+    // has a timestamp, a position in semicircles and an altitude. A
+    // compressed header carries the time as an offset from the last full
+    // timestamp. Developer fields are stepped over.
+    const FIT_EPOCH_S = 631065600;
+    const SEMICIRCLE = 180 / 2147483648;
+    function isFit(bytes) {
+      return bytes.length >= 12 && (bytes[0] === 12 || bytes[0] === 14) &&
+        String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]) === '.FIT';
+    }
+    function readFit(buf, name, out) {
+      const v = new DataView(buf);
+      const hs = v.getUint8(0);
+      const end = Math.min(v.byteLength, hs + v.getUint32(4, true));
+      const defs = {};
+      let pos = hs;
+      let lastT = null;
+      try {
+        while (pos < end) {
+          const h = v.getUint8(pos++);
+          let def;
+          let t = null;
+          if (h & 0x80) {
+            def = defs[(h >> 5) & 3];
+            if (lastT !== null) {
+              const off = h & 0x1f;
+              t = lastT - (lastT % 32) + off;
+              if (off < lastT % 32) t += 32;
+              lastT = t;
+            }
+          } else if (h & 0x40) {
+            const little = v.getUint8(pos + 1) === 0;
+            const msg = v.getUint16(pos + 2, little);
+            const count = v.getUint8(pos + 4);
+            pos += 5;
+            const fields = [];
+            let size = 0;
+            for (let k = 0; k < count; k++) {
+              fields.push({ num: v.getUint8(pos), size: v.getUint8(pos + 1), at: size });
+              size += v.getUint8(pos + 1);
+              pos += 3;
+            }
+            if (h & 0x20) {
+              const dev = v.getUint8(pos++);
+              for (let k = 0; k < dev; k++) { size += v.getUint8(pos + 1); pos += 3; }
+            }
+            defs[h & 0x0f] = { msg: msg, little: little, fields: fields, size: size };
+            continue;
+          } else {
+            def = defs[h & 0x0f];
+          }
+          if (!def) fail(name + ' looks like a FIT file but its messages do not line up. It may be damaged.');
+          let lat = null;
+          let lon = null;
+          let alt = null;
+          let enh = null;
+          def.fields.forEach(function (f) {
+            const at = pos + f.at;
+            if (f.num === 253 && f.size === 4) {
+              const ts = v.getUint32(at, def.little);
+              if (ts !== 0xFFFFFFFF) { lastT = ts; t = ts; }
+            }
+            if (def.msg !== 20) return;
+            if ((f.num === 0 || f.num === 1) && f.size === 4) {
+              const s = v.getInt32(at, def.little);
+              if (s !== 0x7FFFFFFF) { if (f.num === 0) lat = s * SEMICIRCLE; else lon = s * SEMICIRCLE; }
+            } else if (f.num === 2 && f.size === 2) {
+              const a = v.getUint16(at, def.little);
+              if (a !== 0xFFFF) alt = a / 5 - 500;
+            } else if (f.num === 78 && f.size >= 4) {
+              const a = v.getUint32(at, def.little);
+              if (a !== 0xFFFFFFFF) enh = a / 5 - 500;
+            }
+          });
+          pos += def.size;
+          if (def.msg === 20 && lat !== null && lon !== null) {
+            addPoint(out, lat, lon, enh !== null ? enh : alt, t === null ? null : t + FIT_EPOCH_S);
+          }
+        }
+      } catch (err) {
+        // A file cut short ends in the middle of a message. Whatever was
+        // read before that still counts.
+        if (err.friendly) throw err;
+        if (!out.pts.length) fail(name + ' ends part way through. It may not have finished downloading.');
+      }
+    }
+
+    // The zip Garmin Connect's Export Original gives. Read from its
+    // central directory, which has the sizes even when the local headers
+    // leave them out, and inflated by the browser.
+    function inflate(bytes, name) {
+      let stream;
+      try {
+        stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      } catch (err) {
+        fail('This browser cannot open ' + name + '. Unzip it and pick the .fit file inside instead.');
+      }
+      return new Response(stream).arrayBuffer().catch(function () {
+        fail(name + ' is damaged: a file inside it does not unpack.');
+      });
+    }
+    function unzip(buf, name) {
+      const v = new DataView(buf);
+      let eocd = -1;
+      for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) {
+        if (v.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+      }
+      if (eocd < 0) fail(name + ' is not a zip I can read.');
+      const entries = [];
+      let p = v.getUint32(eocd + 16, true);
+      const count = v.getUint16(eocd + 10, true);
+      for (let k = 0; k < count; k++) {
+        if (v.getUint32(p, true) !== 0x02014b50) fail(name + ' is not a zip I can read.');
+        const nameLen = v.getUint16(p + 28, true);
+        entries.push({
+          method: v.getUint16(p + 10, true),
+          size: v.getUint32(p + 20, true),
+          local: v.getUint32(p + 42, true),
+          name: new TextDecoder().decode(new Uint8Array(buf, p + 46, nameLen))
+        });
+        p += 46 + nameLen + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+      }
+      const wanted = entries.filter(function (e) { return /\.(fit|gpx|kml|tcx)$/i.test(e.name) && !/(^|\/)(__MACOSX|\.)/.test(e.name); });
+      if (!wanted.length) fail(name + ' has no GPX, KML, TCX or FIT file in it.');
+      return Promise.all(wanted.map(function (e) {
+        const start = e.local + 30 + v.getUint16(e.local + 26, true) + v.getUint16(e.local + 28, true);
+        const bytes = new Uint8Array(buf, start, e.size);
+        const label = e.name.split('/').pop();
+        if (e.method === 0) return { name: label, buf: bytes.slice().buffer };
+        if (e.method !== 8) fail(name + ' is packed in a way this page cannot unpack. Unzip it and pick the file inside.');
+        return inflate(bytes, name).then(function (b) { return { name: label, buf: b }; });
+      }));
+    }
+
+    function readBuffer(name, buf, out) {
+      const head = new Uint8Array(buf, 0, Math.min(16, buf.byteLength));
+      if (head.length >= 4 && head[0] === 0x50 && head[1] === 0x4b && head[2] === 3 && head[3] === 4) {
+        return unzip(buf, name).then(function (inner) {
+          return inner.reduce(function (chain, f) {
+            return chain.then(function () { return readBuffer(f.name, f.buf, out); });
+          }, Promise.resolve());
+        });
+      }
+      if (isFit(head)) { readFit(buf, name, out); return Promise.resolve(); }
+      const text = new TextDecoder().decode(buf);
+      if (!/^\s*</.test(text)) fail(name + ' is not a GPX, KML, TCX or FIT file.');
+      readXml(text, name, out);
+      return Promise.resolve();
+    }
+
+    // Files in, a trip out, in the shape build.py embeds: the page cannot
+    // tell the two apart except by meta.source.
+    function fromBuffers(files, opts) {
+      const out = { pts: [], noTime: 0, noPlace: 0, name: null };
+      return files.reduce(function (chain, f) {
+        return chain.then(function () {
+          if (!f.buf.byteLength) fail(f.name + ' is empty.');
+          return readBuffer(f.name, f.buf, out);
+        });
+      }, Promise.resolve()).then(function () { return build(out, opts); });
+    }
+
+    function build(out, opts) {
+      const names = opts.label || 'the file';
+      if (!out.pts.length) {
+        if (out.noTime) {
+          fail('None of the ' + grouped(String(out.noTime)) + ' points in ' + names + ' has a time. The page needs the time of every fix to split the trip into days and tell driving from stops, so a planned route will not plot. Export the recorded track instead.');
+        }
+        fail('I found no track points in ' + names + '.');
+      }
+      const notes = [];
+      if (out.noTime) notes.push('Left out ' + grouped(String(out.noTime)) + ' points with no time.');
+      // build.py sorts by time and keeps the first of two fixes at the
+      // same second. Array sort is stable, so files dropped together keep
+      // their order where times tie.
+      let pts = out.pts.slice().sort(function (a, b) { return a.t - b.t; });
+      pts = pts.filter(function (p, i) { return i === 0 || p.t !== pts[i - 1].t; });
+      const gapsS = pts.slice(1).map(function (p, i) { return p.t - pts[i].t; }).sort(function (a, b) { return a - b; });
+      if (gapsS.length && gapsS[gapsS.length >> 1] < DENSE_S) {
+        const thin = [];
+        pts.forEach(function (p) {
+          if (!thin.length || p.t - thin[thin.length - 1].t >= THIN_S) thin.push(p);
+        });
+        notes.push('Kept one fix a minute of the ' + grouped(String(pts.length)) + ' in the file.');
+        pts = thin;
+      }
+      // A file with no heights draws a flat line at 0 rather than none;
+      // gaps in the heights take the last one known.
+      let lastEle = null;
+      pts.forEach(function (p) { if (p.ele !== null) lastEle = p.ele; else if (lastEle !== null) p.ele = lastEle; });
+      const firstEle = pts.filter(function (p) { return p.ele !== null; })[0];
+      if (!firstEle) notes.push('The file has no heights, so the profile is flat.');
+      pts.forEach(function (p) { if (p.ele === null) p.ele = firstEle ? firstEle.ele : 0; });
+      if (opts.trimKm > 0) {
+        const home = pts[0];
+        pts = pts.filter(function (p) { return haversine(home, p) >= opts.trimKm * 1000; });
+      }
+      if (pts.length < 2) {
+        fail(opts.trimKm > 0
+          ? (pts.length ? 'All but one fix is' : 'Every fix is') + ' within ' + opts.trimKm +
+            ' km of the start, so there is nothing left to draw. Make the trim smaller, or 0 to keep every fix.'
+          : 'The file has only one fix with a time, so there is nothing to draw.');
+      }
+      const trip = compute(pts, opts.tz, opts.odometerKm);
+      trip.meta = {
+        title: opts.title || out.name || 'Road trip',
+        tz: opts.tz,
+        source: 'upload',
+        notes: notes,
+        thresholds: {
+          trim_home_km: opts.trimKm, min_step_m: MIN_STEP_M, gap_h: GAP_H, moving_kmh: MOVING_KMH,
+          moving_max_gap_h: MOVING_MAX_GAP_H, elev_threshold_m: ELEV_THRESHOLD_M,
+          median_window: MEDIAN_WINDOW, odometer_km: opts.odometerKm
+        }
+      };
+      return trip;
+    }
+
+    // --- build.py's compute(), in the same order ------------------------
+
+    function findNights(pts) {
+      const n = pts.length;
+      const stays = [];
+      let i = 0;
+      while (i < n) {
+        let j = i;
+        while (j + 1 < n && haversine(pts[i], pts[j + 1]) <= STAY_RADIUS_M) j++;
+        if (pts[j].t - pts[i].t >= STAY_MIN_H * 3600) stays.push([i, j]);
+        i = j + 1;
+      }
+      const nights = [];
+      let anchor = dayOf(pts[0].w) * DAY_S + NIGHT_HOUR * 3600;
+      if (anchor <= pts[0].w) anchor += DAY_S;
+      while (anchor < pts[n - 1].w) {
+        const date = dayOf(anchor - DAY_S);
+        const hit = stays.filter(function (s) { return pts[s[0]].w <= anchor && anchor <= pts[s[1]].w; });
+        if (hit.length) {
+          nights.push({ idx: hit[0][0], date: date, off: false });
+        } else {
+          let k = 0;
+          for (let q = 0; q < n; q++) if (pts[q].w < anchor) k = q;
+          nights.push({ idx: k, date: date, off: true });
+        }
+        anchor += DAY_S;
+      }
+      const spots = [];
+      nights.forEach(function (night) {
+        const last = spots.length ? spots[spots.length - 1] : null;
+        const same = last !== null && !night.off && !last.off &&
+          haversine(pts[last.idx], pts[night.idx]) <= STAY_RADIUS_M && night.date === last.to + 1;
+        if (same) {
+          last.nights += 1;
+          last.to = night.date;
+        } else {
+          spots.push({ idx: night.idx, nights: 1, from: night.date, to: night.date, off: night.off });
+        }
+      });
+      return {
+        nights: spots.map(function (sp) {
+          return {
+            idx: sp.idx, lat: pyRound(pts[sp.idx].lat, 6), lon: pyRound(pts[sp.idx].lon, 6), nights: sp.nights,
+            from_label: dayLabel(sp.from), to_label: dayLabel(sp.to), off: sp.off
+          };
+        }),
+        spans: spots.map(function (sp) { return [sp.from, sp.to]; })
+      };
+    }
+
+    function findRecords(days, dates, starts, own) {
+      function pick(cands, key, largest) {
+        let best = null;
+        cands.forEach(function (d) {
+          if (best === null || (largest ? key(d) > key(best) : key(d) < key(best))) best = d;
+        });
+        return best;
+      }
+      const moving = [];
+      days.forEach(function (day, d) { if (starts[d] !== null) moving.push(d); });
+      const driven = moving.filter(function (d) { return own[d]; });
+      const out = [];
+      function add(key, label, text, day) { out.push({ key: key, label: label, value_text: text, day: day, idx: null }); }
+      let d = pick(moving, function (d) { return days[d].km; }, true);
+      if (d !== null) add('longest_day', 'Longest day', grouped(fixed(days[d].km, 1)) + ' km', d);
+      d = pick(moving, function (d) { return days[d].moving_h; }, true);
+      if (d !== null) add('longest_wheel', 'Most hours', fixed(days[d].moving_h, 1) + ' h', d);
+      d = pick(moving, function (d) { return days[d].gain_m; }, true);
+      if (d !== null) add('most_climbing', 'Most climbing', grouped(String(days[d].gain_m)) + ' m', d);
+      d = pick(driven, function (d) { return (starts[d] - dates[d] * DAY_S) / 60; }, false);
+      if (d !== null) add('earliest_start', 'Earliest start', hhmm(starts[d]), d);
+      return out;
+    }
+
+    function compute(pts, tz, odometerKm) {
+      const n = pts.length;
+      const wall = zoneClock(tz);
+      pts.forEach(function (p) { p.w = wall(p.t); });
+
+      const steps = [];
+      for (let i = 0; i < n - 1; i++) {
+        const d = haversine(pts[i], pts[i + 1]);
+        const dtH = (pts[i + 1].t - pts[i].t) / 3600;
+        const gap = dtH > GAP_H;
+        const counted = !gap && d >= MIN_STEP_M;
+        const speed = dtH > 0 ? (d / 1000) / dtH : 0;
+        steps.push({ d: d, dtH: dtH, gap: gap, counted: counted, speed: speed,
+          moving: counted && dtH < MOVING_MAX_GAP_H && speed > MOVING_KMH });
+      }
+
+      let cum = [0];
+      steps.forEach(function (s) { cum.push(cum[cum.length - 1] + (s.counted ? s.d : 0)); });
+      const scale = odometerKm > 0 && cum[n - 1] > 0 ? odometerKm * 1000 / cum[n - 1] : 1;
+      cum = cum.map(function (c) { return c * scale; });
+
+      const smooth = [];
+      let runStart = 0;
+      for (let i = 0; i < n; i++) {
+        if (i === n - 1 || steps[i].gap) {
+          rollingMedian(pts.slice(runStart, i + 1).map(function (p) { return p.ele; }), MEDIAN_WINDOW)
+            .forEach(function (e) { smooth.push(e); });
+          runStart = i + 1;
+        }
+      }
+      pts.forEach(function (p, i) { p.eleS = smooth[i]; });
+
+      const dates = [];
+      pts.forEach(function (p) {
+        const dn = dayOf(p.w);
+        if (!dates.length || dates[dates.length - 1] !== dn) dates.push(dn);
+      });
+      const dayIndex = {};
+      dates.forEach(function (dn, i) { dayIndex[dn] = i; });
+      pts.forEach(function (p) { p.day = dayIndex[dayOf(p.w)]; });
+
+      const days = dates.map(function (dn) {
+        return { date: isoDate(dn), label: dayLabel(dn), km: 0, moving_h: 0, max_kmh: 0, gain_m: 0, loss_m: 0,
+          points: 0, first: null, last: null, segments: [] };
+      });
+      pts.forEach(function (p, i) {
+        const day = days[p.day];
+        day.points += 1;
+        if (day.first === null) day.first = i;
+        day.last = i;
+      });
+      steps.forEach(function (s, i) {
+        const day = days[pts[i].day];
+        if (s.counted) day.km += s.d * scale / 1000;
+        if (s.moving) {
+          day.moving_h += s.dtH;
+          day.max_kmh = Math.max(day.max_kmh, s.speed);
+        }
+      });
+
+      let ref = pts[0].eleS;
+      for (let i = 1; i < n; i++) {
+        const e = pts[i].eleS;
+        if (steps[i - 1].gap) { ref = e; continue; }
+        if (e - ref > ELEV_THRESHOLD_M) {
+          days[pts[i].day].gain_m += e - ref;
+          ref = e;
+        } else if (ref - e > ELEV_THRESHOLD_M) {
+          days[pts[i].day].loss_m += ref - e;
+          ref = e;
+        }
+      }
+
+      days.forEach(function (day) {
+        let start = day.first;
+        for (let i = day.first; i <= day.last; i++) {
+          if (i < n - 1 && steps[i].gap) {
+            day.segments.push([start, i]);
+            start = i + 1;
+          } else if (i === day.last) {
+            day.segments.push([start, i < n - 1 ? i + 1 : i]);
+          }
+        }
+      });
+
+      const gaps = [];
+      steps.forEach(function (s, i) {
+        if (!s.gap) return;
+        gaps.push({
+          from: Math.trunc(pts[i].t), to: Math.trunc(pts[i + 1].t),
+          from_label: dayLabel(dayOf(pts[i].w)) + ' ' + hhmm(pts[i].w),
+          to_label: dayLabel(dayOf(pts[i + 1].w)) + ' ' + hhmm(pts[i + 1].w),
+          hours: pyRound(s.dtH, 1), jump_km: pyRound(s.d / 1000, 1)
+        });
+      });
+
+      const colours = dayColours(days.length);
+      days.forEach(function (day, di) {
+        const f = pts[day.first];
+        const l = pts[day.last];
+        day.first_local = hhmm(f.w);
+        day.last_local = hhmm(l.w);
+        day.first = Math.trunc(f.t);
+        day.last = Math.trunc(l.t);
+        day.avg_kmh = day.moving_h > 0 ? pyRound(day.km / day.moving_h, 1) : null;
+        day.km = pyRound(day.km, 1);
+        day.moving_h = pyRound(day.moving_h, 2);
+        day.max_kmh = pyRound(day.max_kmh, 1);
+        day.gain_m = pyRound(day.gain_m, 0);
+        day.loss_m = pyRound(day.loss_m, 0);
+        day.color = colours[di];
+        day.weekday = WEEKDAYS[(dateOf(dates[di]).getUTCDay() + 6) % 7];
+      });
+
+      // When each day's driving started and stopped; build.py says why it
+      // is worked out this way.
+      const drives = [];
+      steps.forEach(function (s, i) {
+        if (!s.moving) return;
+        const last = drives[drives.length - 1];
+        if (last && pts[i].t - pts[last[1] + 1].t < STAY_MIN_H * 3600) last[1] = i;
+        else drives.push([i, i]);
+      });
+      const starts = days.map(function () { return null; });
+      const ends = days.map(function () { return null; });
+      const own = days.map(function () { return false; });
+      const inDrive = steps.map(function () { return false; });
+      drives.forEach(function (dr) {
+        const a = dr[0];
+        const b = dr[1];
+        if (pts[b + 1].t - pts[a].t < MIN_DRIVE_H * 3600) return;
+        for (let i = a; i <= b; i++) inDrive[i] = steps[i].moving;
+        const d = pts[a].day;
+        if (starts[d] === null) starts[d] = pts[a].w;
+        own[d] = true;
+      });
+      steps.forEach(function (s, i) {
+        const d = pts[i].day;
+        if (!(own[d] ? inDrive[i] : s.moving)) return;
+        if (starts[d] === null) starts[d] = pts[i].w;
+        ends[d] = pts[i + 1].day === d ? pts[i + 1].w : pts[i].w;
+      });
+
+      const named = pts.every(function (p) { return covered(p.lat, p.lon); });
+      const codes = named ? pts.map(function (p) { return province(p.lat, p.lon); }) : null;
+      days.forEach(function (day, di) {
+        day.start_local = starts[di] !== null ? hhmm(starts[di]) : null;
+        day.end_local = ends[di] !== null ? hhmm(ends[di]) : null;
+        const list = [];
+        if (codes) {
+          for (let i = 0; i < n; i++) {
+            if (pts[i].day !== di) continue;
+            if (!list.length || list[list.length - 1] !== codes[i]) list.push(codes[i]);
+          }
+        }
+        day.provinces = list;
+      });
+
+      let hi = 0;
+      let lo = 0;
+      let far = 0;
+      let farM = 0;
+      for (let i = 0; i < n; i++) {
+        if (pts[i].eleS > pts[hi].eleS) hi = i;
+        if (pts[i].eleS < pts[lo].eleS) lo = i;
+        const m = haversine(pts[0], pts[i]);
+        if (m > farM) { farM = m; far = i; }
+      }
+      let longest = steps[0];
+      steps.forEach(function (s) { if (s.dtH > longest.dtH) longest = s; });
+      const totals = {
+        km: pyRound(cum[n - 1] / 1000, 1),
+        days: days.length,
+        points: n,
+        first: Math.trunc(pts[0].t),
+        last: Math.trunc(pts[n - 1].t),
+        first_label: dayLabel(dayOf(pts[0].w)),
+        last_label: dayLabel(dayOf(pts[n - 1].w)),
+        high_m: pyRound(pts[hi].eleS, 0),
+        high_idx: hi,
+        low_m: pyRound(pts[lo].eleS, 0),
+        low_idx: lo,
+        farthest_km: pyRound(farM / 1000, 0),
+        farthest_idx: far,
+        longest_gap_h: pyRound(longest.dtH, 1),
+        gain_m: days.reduce(function (a, d) { return a + d.gain_m; }, 0),
+        loss_m: days.reduce(function (a, d) { return a + d.loss_m; }, 0),
+        moving_h: pyRound(days.reduce(function (a, d) { return a + d.moving_h; }, 0), 1),
+        start_end_km: pyRound(haversine(pts[0], pts[n - 1]) / 1000, 1),
+        scale: pyRound(scale, 4)
+      };
+
+      const points = pts.map(function (p, i) {
+        const s = i < steps.length ? steps[i] : null;
+        return [pyRound(p.lat, 6), pyRound(p.lon, 6), pyRound(p.eleS, 0), Math.trunc(p.t),
+          pyRound(cum[i] / 1000, 2), p.day, s === null || s.gap ? 0 : pyRound(s.speed, 0)];
+      });
+
+      const found = findNights(pts);
+      const nights = found.nights;
+      totals.nights = nights.reduce(function (a, sp) { return a + sp.nights; }, 0);
+      totals.night_spots = nights.length;
+
+      const provinces = [];
+      const visits = [];
+      if (codes) {
+        const hours = {};
+        steps.forEach(function (s, i) {
+          if (!(codes[i] in hours)) { hours[codes[i]] = 0; provinces.push(codes[i]); }
+          hours[codes[i]] += s.dtH;
+        });
+        provinces.forEach(function (c, k) { provinces[k] = { code: c, name: PROVINCES[c], hours: pyRound(hours[c], 1) }; });
+        pts.forEach(function (p, i) {
+          if (!visits.length || visits[visits.length - 1].code !== codes[i]) {
+            visits.push({ code: codes[i], name: PROVINCES[codes[i]], from_idx: i, to_idx: i, hours: 0 });
+          }
+          const v = visits[visits.length - 1];
+          v.to_idx = i;
+          if (i < steps.length) v.hours += steps[i].dtH;
+        });
+        visits.forEach(function (v) { v.hours = pyRound(v.hours, 1); });
+      }
+
+      dates.forEach(function (dn, di) {
+        let k = null;
+        for (let q = 0; q < found.spans.length && k === null; q++) {
+          if (found.spans[q][0] <= dn && dn <= found.spans[q][1]) k = q;
+        }
+        days[di].night = k;
+      });
+      const records = findRecords(days, dates, starts, own);
+
+      return { points: points, days: days, gaps: gaps, nights: nights, provinces: provinces,
+        province_visits: visits, records: records, totals: totals };
+    }
+
+    return { fromBuffers: fromBuffers, compute: compute, pyRound: pyRound };
+  })();
+
+  // --- The landing card ---------------------------------------------------
+
+  const plotEl = document.getElementById('plot');
+  const fileInput = document.getElementById('plot-file');
+  const dropEl = document.getElementById('plot-drop');
+  const dropBig = dropEl.querySelector('.big');
+  const errorEl = document.getElementById('plot-error');
+  const demoBtn = document.getElementById('plot-demo');
+  const nameInput = document.getElementById('plot-name');
+  const trimInput = document.getElementById('plot-trim');
+  const odoInput = document.getElementById('plot-odo');
+  // The visitor's own zone, not the owner's: their trip's days end at
+  // their midnight. The landing card says which zone that is.
+  let zone = 'UTC';
+  try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (err) { /* UTC it is */ }
+  document.getElementById('plot-tz').textContent = zone.replace(/_/g, ' ');
+  // A browser that restores form fields after a reload would show the
+  // last file's name with nothing behind it.
+  fileInput.value = '';
+  let busy = false;
+
+  function showError(text, link) {
+    errorEl.textContent = text;
+    if (link) {
+      errorEl.appendChild(document.createTextNode(' '));
+      const a = document.createElement('a');
+      a.href = link[0];
+      a.textContent = link[1];
+      errorEl.appendChild(a);
+    }
+    errorEl.hidden = false;
+  }
+  function setBusy(on) {
+    busy = on;
+    dropEl.setAttribute('aria-busy', on ? 'true' : 'false');
+    dropBig.textContent = on ? 'Reading' : 'Choose files';
+  }
+  function readNumber(input, label, fallback) {
+    const raw = input.value.trim();
+    if (!raw) return fallback;
+    const v = Number(raw.replace(',', '.'));
+    if (!isFinite(v) || v < 0) {
+      showError(label + ' has to be 0 or more kilometres.');
+      input.focus();
+      return null;
+    }
+    return v;
+  }
+
+  function launch(trip) {
+    errorEl.hidden = true;
+    document.title = trip.meta.title;
+    titleText(trip.meta.title);
+    window.scrollTo(0, 0);
+    document.documentElement.classList.add('plotted');
+    try {
+      start(trip, true);
+    } catch (err) {
+      // The page is half built by now, so the way back is a fresh one.
+      document.documentElement.classList.remove('plotted');
+      showError('This file read fine, but the page could not draw it.', ['plot.html', 'Start again']);
+    }
+    // What the reading left out goes at the foot of the stats, where it
+    // stays to be read, rather than in a toast over the controls.
+    const notes = trip.meta.notes || [];
+    if (notes.length) {
+      const colophon = document.getElementById('colophon');
+      colophon.insertBefore(document.createTextNode(notes.join(' ') + ' '), colophon.firstChild);
+    }
+  }
+  function titleText(text) {
+    const h = document.querySelector('#title h1');
+    if (h) h.textContent = text;
+  }
+
+  function plotFiles(list) {
+    if (busy) return;
+    const files = Array.prototype.slice.call(list || []);
+    if (!files.length) return;
+    errorEl.hidden = true;
+    const trimKm = readNumber(trimInput, 'The trim', 0);
+    if (trimKm === null) return;
+    const odometerKm = readNumber(odoInput, 'The odometer', 0);
+    if (odometerKm === null) return;
+    setBusy(true);
+    const label = files.length === 1 ? files[0].name : 'these ' + files.length + ' files';
+    Promise.all(files.map(function (f) {
+      return f.arrayBuffer().then(function (buf) { return { name: f.name, buf: buf }; });
+    })).then(function (bufs) {
+      return plotCore.fromBuffers(bufs, {
+        tz: zone, trimKm: trimKm, odometerKm: odometerKm, title: nameInput.value.trim(), label: label
+      });
+    }).then(function (trip) {
+      setBusy(false);
+      launch(trip);
+    }, function (err) {
+      setBusy(false);
+      fileInput.value = '';
+      showError(err && err.friendly ? err.message
+        : 'I could not read ' + label + '. It may be damaged, or a kind of file this page does not know.');
+    });
+  }
+  fileInput.addEventListener('change', function () { plotFiles(fileInput.files); });
+
+  // A file dragged anywhere over the card counts, not only over the box.
+  let dragDepth = 0;
+  function dragging(e) {
+    return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0;
+  }
+  plotEl.addEventListener('dragenter', function (e) {
+    if (!dragging(e)) return;
+    e.preventDefault();
+    dragDepth++;
+    dropEl.classList.add('over');
+  });
+  plotEl.addEventListener('dragover', function (e) {
+    if (!dragging(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+  });
+  plotEl.addEventListener('dragleave', function () {
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (!dragDepth) dropEl.classList.remove('over');
+  });
+  plotEl.addEventListener('drop', function (e) {
+    if (!dragging(e)) return;
+    e.preventDefault();
+    dragDepth = 0;
+    dropEl.classList.remove('over');
+    plotFiles(e.dataTransfer.files);
+  });
+  // A file let go of next to the card would otherwise be opened by the
+  // browser in place of the page.
+  window.addEventListener('dragover', function (e) { if (dragging(e)) e.preventDefault(); });
+  window.addEventListener('drop', function (e) { if (dragging(e)) e.preventDefault(); });
+
+  // My own trip, from the page next door: index.html already carries it
+  // worked out, so this needs no second copy of the data. A page opened
+  // from the disk cannot fetch its neighbour, and says so.
+  demoBtn.addEventListener('click', function () {
+    if (busy) return;
+    errorEl.hidden = true;
+    const offline = ['index.html', 'Open my trip instead.'];
+    if (location.protocol === 'file:') {
+      showError('My trip cannot be loaded into a page opened from the disk.', offline);
+      return;
+    }
+    setBusy(true);
+    fetch('index.html', { cache: 'no-cache' }).then(function (res) {
+      if (!res.ok) throw new Error('status ' + res.status);
+      return res.text();
+    }).then(function (html) {
+      const node = new DOMParser().parseFromString(html, 'text/html').getElementById('trip-data');
+      const trip = JSON.parse(node.textContent);
+      setBusy(false);
+      launch(trip);
+    }).catch(function () {
+      setBusy(false);
+      showError('My trip did not load.', offline);
+    });
+  });
+
+  // Nothing is kept, so a fresh page is the clean way to the next file.
+  document.getElementById('plot-again').addEventListener('click', function () { location.reload(); });
+  /*</plot>*/
 })();
 </script>
 </body>

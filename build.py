@@ -2,8 +2,10 @@
 """Build docs/index.html from the inReach GPX track.
 
 Reads the GPX, works out the trip stats, prints a summary table, and
-fills template.html with the data embedded as JSON. Standard library
-only, so it runs anywhere Python 3.8 or newer does.
+fills template.html with the data embedded as JSON. Also writes
+docs/plot.html from the same template with no data, for plotting a file
+in the browser. Standard library only, so it runs anywhere Python 3.8 or
+newer does.
 
     python build.py
     python build.py --trim-home-km 2
@@ -13,6 +15,7 @@ import argparse
 import json
 import math
 import os
+import re
 import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone, tzinfo
@@ -73,6 +76,17 @@ AB_BC_LINE = [(49.0, -114.07), (49.63, -114.68), (50.6, -115.3), (51.45, -116.3)
 TZ_NAME = "America/Toronto"
 
 DEFAULT_TITLE = "Road trip to the Rockies"
+
+# plot.html comes out of the same template with no trip in it. It reads a
+# file in the visitor's browser and draws that instead, so the two pages
+# cannot drift apart.
+PLOT_TITLE = "Plot your own trip"
+# Blocks of the template that belong to one page only, marked in HTML as
+# <!--<plot>--> ... <!--</plot>--> and in CSS and JS as /*<plot>*/ ...
+# /*</plot>*/. The owner's page keeps none of the plot page's parser and
+# the plot page none of the owner's link to itself.
+PAGE_BLOCK = re.compile(r"[ \t]*(?:<!--|/\*)<(trip|plot)>(?:-->|\*/)\n?(.*?)"
+                        r"[ \t]*(?:<!--|/\*)</\1>(?:-->|\*/)\n?", re.S)
 
 # The car's odometer at the end of the trip. A fix every ten minutes cuts
 # every bend into a chord, so the summed track comes out short; every
@@ -787,13 +801,21 @@ def print_summary(data, dropped_dup, dropped_home, trim_km):
                 g["from_label"], g["to_label"], g["hours"], g["jump_km"]))
 
 
-def render(template_path, out_path, title, data):
+def keep_page(html, page):
+    html = PAGE_BLOCK.sub(lambda m: m.group(2) if m.group(1) == page else "", html)
+    if "<trip>" in html or "<plot>" in html:
+        raise SystemExit("template has a page block that is not closed")
+    return html
+
+
+def render(template_path, out_path, title, data, page="trip"):
     with open(template_path, encoding="utf-8") as f:
-        html = f.read()
+        html = keep_page(f.read(), page)
     # A literal </script> inside the JSON would end the script block early.
     blob = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
     for token, value in (("__TRIP_TITLE__", escape(title)),
-                         ("__TRIP_DATA__", blob)):
+                         ("__TRIP_DATA__", blob),
+                         ("__PAGE__", page)):
         if token not in html:
             raise SystemExit("template is missing %s" % token)
         html = html.replace(token, value)
@@ -807,6 +829,8 @@ def main(argv=None):
     ap.add_argument("--gpx", default="data/inreach-sep-oct-2026.gpx")
     ap.add_argument("--template", default="template.html")
     ap.add_argument("--out", default="docs/index.html")
+    ap.add_argument("--plot-out", default=None,
+                    help="where plot.html goes (default: beside --out)")
     ap.add_argument("--title", default=DEFAULT_TITLE)
     ap.add_argument("--weather", default="data/weather.json",
                     help="archived readings from tools/fetch_weather.py (skipped if missing)")
@@ -846,6 +870,9 @@ def main(argv=None):
         return 0
     render(args.template, args.out, args.title, data)
     print("\nwrote %s (%d KB)" % (args.out, os.path.getsize(args.out) // 1024))
+    plot_out = args.plot_out or os.path.join(os.path.dirname(args.out), "plot.html")
+    render(args.template, plot_out, PLOT_TITLE, None, "plot")
+    print("wrote %s (%d KB)" % (plot_out, os.path.getsize(plot_out) // 1024))
     return 0
 
 

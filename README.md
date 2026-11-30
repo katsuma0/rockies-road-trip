@@ -6,7 +6,7 @@ A map of the drive from Markham to British Columbia and back, Sep 5 to Oct 8, 20
 
     python build.py
 
-That reads data/inreach-sep-oct-2026.gpx, prints a table of days, the trip totals, the province visits and the records, and writes docs/index.html with the stats and every point left after the trim embedded as JSON. Python 3.8 or newer, standard library only. The flags are `--trim-home-km` (default 1.5), `--odometer-km` (default 12613.7, 0 to skip), `--title`, `--gpx`, `--template` and `--out`. The page is template.html; build.py swaps in the title and the data.
+That reads data/inreach-sep-oct-2026.gpx, prints a table of days, the trip totals, the province visits and the records, and writes docs/index.html with the stats and every point left after the trim embedded as JSON. Python 3.8 or newer, standard library only. The flags are `--trim-home-km` (default 1.5), `--odometer-km` (default 12613.7, 0 to skip), `--title`, `--gpx`, `--template`, `--out` and `--plot-out`. The page is template.html; build.py swaps in the title and the data. The same run writes docs/plot.html from the same template, with no trip in it (see below).
 
 ## Deploy
 
@@ -35,6 +35,14 @@ Each point in the GPX carries lat, lon, ele and time and nothing else. The inRea
     python tools/kml_to_gpx.py feed.kml data/inreach-sep-oct-2026.gpx "inReach track, Sep to Oct 2026"
 
 The GPX holds 1,557 points over 34 days, six of them repeats, and most of the rest are ten minutes apart.
+
+## Plot your own trip
+
+docs/plot.html, linked from the foot of the stats, lets anyone with a Garmin track draw it the way this page draws mine. It takes GPX (track or route points), KML (the inReach feed's timed points, or a gx:Track), TCX, FIT, and the zip that Garmin Connect's Export Original gives, which it unpacks with the browser's own DecompressionStream. Several files are joined in time order. The page lists how to get each one out of Explore, MapShare and Connect.
+
+The numbers come from a port of build.py's compute to JavaScript inside the template, with the same constants and the same order of steps, so the plot page and this one cannot drift apart. On data/inreach-sep-oct-2026.gpx in America/Toronto with the 1.5 km trim and the odometer, it gives the same JSON as build.py, field for field. Three things in the working out differ for an upload. Days split at midnight in the visitor's own time zone, which the page names. A track with most fixes under 30 s apart keeps one fix a minute, since a fix every second would put every step under the 20 m jitter floor. And the provinces are only named when every fix sits inside a rough outline of the five provinces the borders know; anywhere else the province list, the chart's border marks and the playback labels are left out rather than wrong. There is no weather for an upload, so the temperature, the weather records and the Temperature colour go. "Try it with my trip" loads this page's own data by fetching index.html next door, so it needs the site served over http, as GitHub Pages does.
+
+The file never leaves the browser. It is read from the picker or the drop, worked out in memory and drawn; nothing is sent, nothing from it goes into storage, and the address never carries a position or a link to a view, so the copy link button is not there. "Plot another file" reloads the page, which is also what clears it. The trim defaults to 1.5 km like build.py, so a trip that starts at home does not show the house.
 
 ## Weather
 
