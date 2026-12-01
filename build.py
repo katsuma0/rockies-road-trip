@@ -676,6 +676,126 @@ def add_weather(data, pts, path):
     data["totals"]["wx_stations"] = len(wx["stations"])
 
 
+# A photo with GPS but no zone on its clock is tried against each of these
+# UTC offsets in hours, and takes the one that puts the track nearest it.
+# They are the four Canadian zones the trip crossed, standard and daylight.
+CLOCK_OFFSETS_H = [-4, -5, -6, -7, -8]
+# Photos are shown in a fix's day only if the track was this close to them.
+# Past this they still go on the map, with a warning, in case the device
+# was off on a side trip.
+PHOTO_FAR_KM = 50.0
+# A photo whose time puts it this far outside the track is not of the trip.
+PHOTO_SLACK_H = 12.0
+# A photo with a time picks its fix among the ones this close in time,
+# nearest in space, so a place passed on the way out and again on the way
+# back lands on the right pass.
+PHOTO_WINDOW_H = 6.0
+
+
+def track_at(pts, t):
+    """Where the track was at UTC second t: between the two fixes around
+    it, or at the nearer one across a gap, where a straight line between
+    them says nothing about the road."""
+    times = [p["t"].timestamp() for p in pts]
+    if t <= times[0]:
+        return pts[0]["lat"], pts[0]["lon"], 0
+    if t >= times[-1]:
+        return pts[-1]["lat"], pts[-1]["lon"], len(pts) - 1
+    lo, hi = 0, len(times) - 1
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        if times[mid] <= t:
+            lo = mid
+        else:
+            hi = mid
+    a, b = pts[lo], pts[hi]
+    span = times[hi] - times[lo]
+    f = (t - times[lo]) / span if span > 0 else 0.0
+    near = lo if f < 0.5 else hi
+    if span / 3600.0 > GAP_H:
+        return pts[near]["lat"], pts[near]["lon"], near
+    return (a["lat"] + (b["lat"] - a["lat"]) * f, a["lon"] + (b["lon"] - a["lon"]) * f, near)
+
+
+def add_photos(data, pts, home, trim_km, path):
+    """Pin the photos from tools/photos.py to the route. A missing file
+    means a page without photos, the same as the weather."""
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        photos = json.load(f).get("photos", [])
+    tz = local_zone()
+    first, last = pts[0]["t"].timestamp(), pts[-1]["t"].timestamp()
+    placed, notes = [], []
+    for ph in photos:
+        name = ph.get("source") or ph["file"]
+        lat, lon, t = ph.get("lat"), ph.get("lon"), ph.get("t")
+        here = {"lat": lat, "lon": lon} if lat is not None else None
+        wall = datetime.fromisoformat(ph["local"]) if ph.get("local") else None
+        if t is None and wall is not None:
+            # The camera's clock with no zone. With a place to check
+            # against, take the zone that puts the track nearest the photo;
+            # without one, the trip's home zone.
+            naive = wall.replace(tzinfo=timezone.utc).timestamp()
+            if here:
+                best = None
+                for off in CLOCK_OFFSETS_H:
+                    tt = naive - off * 3600
+                    la, lo_, _ = track_at(pts, tt)
+                    dist = haversine_m(here, {"lat": la, "lon": lo_})
+                    if best is None or dist < best[0]:
+                        best = (dist, tt)
+                t = best[1]
+            else:
+                t = wall.replace(tzinfo=tz).timestamp()
+        if t is not None and not (first - PHOTO_SLACK_H * 3600 <= t <= last + PHOTO_SLACK_H * 3600):
+            if not here:
+                notes.append("left out %s: taken outside the trip and has no GPS" % name)
+                continue
+            t = None
+        if t is None and not here:
+            notes.append("left out %s: no time and no GPS" % name)
+            continue
+        if here is None:
+            lat, lon, idx = track_at(pts, t)
+            here = {"lat": lat, "lon": lon}
+            how = "time"
+        else:
+            window = [i for i, p in enumerate(pts)
+                      if t is not None and abs(p["t"].timestamp() - t) <= PHOTO_WINDOW_H * 3600]
+            pool = window or range(len(pts))
+            idx = min(pool, key=lambda i: haversine_m(here, pts[i]))
+            how = "gps"
+        if home is not None and haversine_m(home, here) < max(trim_km, 0.5) * 1000.0:
+            notes.append("left out %s: within %.1f km of home" % (name, max(trim_km, 0.5)))
+            continue
+        off_km = haversine_m(here, pts[idx]) / 1000.0
+        if off_km > PHOTO_FAR_KM:
+            notes.append("%s is %.0f km from the track, pinned where it was taken" % (name, off_km))
+        clock = wall.strftime("%H:%M") if wall else None
+        if clock is None and t is not None:
+            clock = hhmm(datetime.fromtimestamp(t, timezone.utc).astimezone(tz))
+        placed.append({
+            "src": "photos/" + ph["file"],
+            "thumb": "photos/" + ph["thumb"],
+            "w": ph["w"], "h": ph["h"], "bg": ph.get("bg"),
+            "lat": round(here["lat"], 5), "lon": round(here["lon"], 5),
+            "idx": idx, "day": data["points"][idx][5],
+            "t": int(t) if t is not None else None,
+            "clock": clock,
+            "caption": ph.get("caption"),
+            "by": how,
+        })
+    placed.sort(key=lambda p: (p["idx"], p["t"] if p["t"] is not None else 0))
+    data["photos"] = placed
+    data["totals"]["photos"] = len(placed)
+    print("%d of %d photos pinned, %d by GPS and %d by time" % (
+        len(placed), len(photos), sum(p["by"] == "gps" for p in placed),
+        sum(p["by"] == "time" for p in placed)))
+    for n in notes:
+        print("  " + n)
+
+
 def print_summary(data, dropped_dup, dropped_home, trim_km):
     t = data["totals"]
     head = "%-11s %8s %9s %9s %9s %7s %7s %5s  %-13s %5s  %s" % (
@@ -752,6 +872,8 @@ def main(argv=None):
     ap.add_argument("--title", default=DEFAULT_TITLE)
     ap.add_argument("--weather", default="data/weather.json",
                     help="archived readings from tools/fetch_weather.py (skipped if missing)")
+    ap.add_argument("--photos", default="data/photos.json",
+                    help="manifest from tools/photos.py (skipped if missing)")
     ap.add_argument("--trim-home-km", type=float, default=1.5,
                     help="drop points within this distance of the first fix (default 1.5)")
     ap.add_argument("--odometer-km", type=float, default=ODOMETER_KM,
@@ -762,6 +884,7 @@ def main(argv=None):
 
     pts = read_gpx(args.gpx)
     pts, dropped_dup = drop_duplicate_times(pts)
+    home = pts[0] if pts else None
     pts, dropped_home = trim_home(pts, args.trim_home_km)
     data = compute(pts, local_zone(), args.odometer_km)
     add_weather(data, pts, args.weather)
@@ -782,6 +905,7 @@ def main(argv=None):
         },
     }
     print_summary(data, dropped_dup, dropped_home, args.trim_home_km)
+    add_photos(data, pts, home, args.trim_home_km, args.photos)
 
     if not os.path.exists(args.template):
         print("\nno %s yet, so nothing was written to %s" % (args.template, args.out))
