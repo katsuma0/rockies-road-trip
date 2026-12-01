@@ -1,3 +1,4 @@
 *.kml
 __pycache__/
 tools/.weather-cache/
+.DS_Store

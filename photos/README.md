@@ -1,12 +1,12 @@
 # Trip photos
 
-Drop your originals in here, straight off your phone or camera. HEIC, JPEG, PNG and WebP all work.
+Drop your originals in here, straight off your phone or camera. HEIC, JPEG, PNG, WebP and camera RAW (CR2, NEF, ARW, DNG) all work.
 
-The one thing that matters is the location data. On an iPhone, AirDrop or export with "Include location" turned on (it's under Options in the share sheet, or the export dialog in Photos on a Mac). A photo without GPS still gets pinned if its clock is right, since the build matches its time against the inReach track.
+The one thing that matters is the location data. On an iPhone, AirDrop or export with "Include location" turned on (it's under Options in the share sheet, or the export dialog in Photos on a Mac). A photo without GPS still gets pinned if its clock is right, since the build matches its time against the inReach track. A camera clock with no time zone is read as Toronto time, and the viewer shows it in local time, borrowed from the nearest phone photo.
 
 Then run:
 
-    pip install Pillow pillow-heif
+    pip install Pillow pillow-heif rawpy
     python tools/photos.py
     python build.py
 

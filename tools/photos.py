@@ -2,7 +2,7 @@
 """Turn the originals in photos/ into the copies the page shows, and write
 data/photos.json, which build.py reads to pin each one on the route.
 
-    pip install Pillow pillow-heif
+    pip install Pillow pillow-heif rawpy
     python tools/photos.py
 
 Each photo gets two JPEGs in docs/photos/: one 2048 px on its long edge for
@@ -23,11 +23,17 @@ place or a time, or leave a photo out:
     }
 
 Pillow is the only thing outside the standard library, and only this tool
-needs it; build.py still runs on a bare Python. HEIC needs pillow-heif too.
+needs it; build.py still runs on a bare Python. HEIC needs pillow-heif too,
+and camera RAW files (CR2, NEF, ARW and the like) need rawpy, which uses
+the full-size JPEG the camera tucks inside every RAW.
+
+A camera without GPS gets pinned by its clock alone, read as Toronto time
+unless captions.json gives a photo a time with its own zone.
 Rerunning only encodes photos that are new or changed.
 """
 
 import argparse
+import io
 import json
 import os
 import re
@@ -46,6 +52,11 @@ try:
 except ImportError:
     HEIF = False
 
+try:
+    import rawpy
+except ImportError:
+    rawpy = None
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 FULL_PX = 2048
@@ -55,6 +66,7 @@ THUMB_QUALITY = 72
 
 PHOTO_EXT = {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"}
 HEIF_EXT = {".heic", ".heif"}
+RAW_EXT = {".cr2", ".cr3", ".nef", ".arw", ".dng", ".raf", ".orf", ".rw2", ".pef"}
 
 # EXIF tags, by number so the tool does not lean on Pillow's name tables.
 EXIF_IFD = 0x8769
@@ -197,6 +209,46 @@ def save(im, path, px, quality, icc):
     return copy.size
 
 
+# EXIF orientation to the turn that puts the pixels upright.
+ORIENT = {2: [Image.FLIP_LEFT_RIGHT], 3: [Image.ROTATE_180], 4: [Image.FLIP_TOP_BOTTOM],
+          5: [Image.TRANSPOSE], 6: [Image.ROTATE_270], 7: [Image.TRANSVERSE], 8: [Image.ROTATE_90]}
+
+
+def open_raw(src):
+    """The picture inside a RAW file, upright, and the RAW's own EXIF. The
+    embedded preview is what the camera showed on its screen, full size
+    on most bodies; a RAW without one is developed from the sensor data."""
+    with rawpy.imread(src) as raw:
+        try:
+            thumb = raw.extract_thumb()
+        except Exception:
+            thumb = None
+        if thumb is not None and thumb.format == rawpy.ThumbFormat.JPEG:
+            pic = Image.open(io.BytesIO(thumb.data))
+            pic.load()
+        elif thumb is not None and thumb.format == rawpy.ThumbFormat.BITMAP:
+            pic = Image.fromarray(thumb.data)
+        else:
+            pic = Image.fromarray(raw.postprocess(use_camera_wb=True))
+    meta = {"t": None, "local": None, "lat": None, "lon": None, "caption": None}
+    orientation = 1
+    try:
+        # CR2, NEF, ARW and DNG are TIFF underneath, so Pillow reads their tags.
+        with Image.open(src) as tiff:
+            meta = read_meta(tiff)
+            orientation = tiff.getexif().get(0x0112, 1)
+    except Exception:
+        pass
+    if pic.size[0] < 1200 and thumb is not None:
+        # A preview too small to show full screen: develop the RAW instead.
+        with rawpy.imread(src) as raw:
+            pic = Image.fromarray(raw.postprocess(use_camera_wb=True))
+            orientation = 1
+    for op in ORIENT.get(orientation, []):
+        pic = pic.transpose(op)
+    return pic.convert("RGB"), meta
+
+
 def fresh(out, src):
     return os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(src)
 
@@ -222,12 +274,16 @@ def main(argv=None):
     used = set()
     photos = []
     skipped_heif = 0
+    skipped_raw = 0
     for name in names:
         ext = os.path.splitext(name)[1].lower()
         if ext in HEIF_EXT and not HEIF:
             skipped_heif += 1
             continue
-        if ext not in PHOTO_EXT and ext not in HEIF_EXT:
+        if ext in RAW_EXT and rawpy is None:
+            skipped_raw += 1
+            continue
+        if ext not in PHOTO_EXT and ext not in HEIF_EXT and ext not in RAW_EXT:
             continue
         extra = extras.get(name)
         if isinstance(extra, dict) and extra.get("skip"):
@@ -244,18 +300,30 @@ def main(argv=None):
         full_path = os.path.join(args.out, full_name)
         thumb_path = os.path.join(args.out, thumb_name)
         try:
-            with Image.open(src) as im:
-                meta = apply_override(read_meta(im), extra)
+            if ext in RAW_EXT:
                 if args.force or not (fresh(full_path, src) and fresh(thumb_path, src)):
-                    icc = im.info.get("icc_profile")
-                    # The pixels come out the way the camera was held, so
-                    # the copy needs no orientation tag.
-                    upright = ImageOps.exif_transpose(im).convert("RGB")
-                    save(upright, full_path, FULL_PX, FULL_QUALITY, icc)
-                    save(upright, thumb_path, THUMB_PX, THUMB_QUALITY, icc)
+                    upright, meta = open_raw(src)
+                    save(upright, full_path, FULL_PX, FULL_QUALITY, None)
+                    save(upright, thumb_path, THUMB_PX, THUMB_QUALITY, None)
                     status = "wrote"
                 else:
+                    with Image.open(src) as tiff:
+                        meta = read_meta(tiff)
                     status = "kept "
+                meta = apply_override(meta, extra)
+            else:
+                with Image.open(src) as im:
+                    meta = apply_override(read_meta(im), extra)
+                    if args.force or not (fresh(full_path, src) and fresh(thumb_path, src)):
+                        icc = im.info.get("icc_profile")
+                        # The pixels come out the way the camera was held, so
+                        # the copy needs no orientation tag.
+                        upright = ImageOps.exif_transpose(im).convert("RGB")
+                        save(upright, full_path, FULL_PX, FULL_QUALITY, icc)
+                        save(upright, thumb_path, THUMB_PX, THUMB_QUALITY, icc)
+                        status = "wrote"
+                    else:
+                        status = "kept "
         except Exception as e:  # a bad file should not stop the rest
             print("  fail  %s: %s" % (name, e))
             used.discard(base)
@@ -282,6 +350,8 @@ def main(argv=None):
                                             os.path.relpath(args.manifest, ROOT)))
     if skipped_heif:
         print("skipped %d HEIC files: pip install pillow-heif, then run this again" % skipped_heif)
+    if skipped_raw:
+        print("skipped %d RAW files: pip install rawpy, then run this again" % skipped_raw)
     print("now run python build.py")
     return 0
 
