@@ -727,11 +727,22 @@ def add_photos(data, pts, home, trim_km, path):
     tz = local_zone()
     first, last = pts[0]["t"].timestamp(), pts[-1]["t"].timestamp()
     placed, notes = [], []
+    # A phone stamps its zone on every photo, so each one says what the
+    # clock on the wall read wherever it was. A camera clock left on home
+    # time borrows the zone of the phone photo nearest it in time, so the
+    # viewer shows local times side by side and not two clocks.
+    zones = []
+    for ph in photos:
+        if ph.get("t") is not None and ph.get("local"):
+            wall = datetime.fromisoformat(ph["local"]).replace(tzinfo=timezone.utc).timestamp()
+            zones.append((ph["t"], wall - ph["t"]))
+    zones.sort()
     for ph in photos:
         name = ph.get("source") or ph["file"]
         lat, lon, t = ph.get("lat"), ph.get("lon"), ph.get("t")
         here = {"lat": lat, "lon": lon} if lat is not None else None
         wall = datetime.fromisoformat(ph["local"]) if ph.get("local") else None
+        reclock = False
         if t is None and wall is not None:
             # The camera's clock with no zone. With a place to check
             # against, take the zone that puts the track nearest the photo;
@@ -748,6 +759,7 @@ def add_photos(data, pts, home, trim_km, path):
                 t = best[1]
             else:
                 t = wall.replace(tzinfo=tz).timestamp()
+                reclock = True
         if t is not None and not (first - PHOTO_SLACK_H * 3600 <= t <= last + PHOTO_SLACK_H * 3600):
             if not here:
                 notes.append("left out %s: taken outside the trip and has no GPS" % name)
@@ -773,6 +785,9 @@ def add_photos(data, pts, home, trim_km, path):
         if off_km > PHOTO_FAR_KM:
             notes.append("%s is %.0f km from the track, pinned where it was taken" % (name, off_km))
         clock = wall.strftime("%H:%M") if wall else None
+        if reclock and zones:
+            off = min(zones, key=lambda z: abs(z[0] - t))[1]
+            clock = datetime.fromtimestamp(t + off, timezone.utc).strftime("%H:%M")
         if clock is None and t is not None:
             clock = hhmm(datetime.fromtimestamp(t, timezone.utc).astimezone(tz))
         placed.append({
