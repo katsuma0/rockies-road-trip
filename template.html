@@ -1954,19 +1954,9 @@ body.sheet-open.panel-deep #dock::before { opacity: 1; }
   background: var(--map-bg);
   font-family: inherit;
 }
-/* The map fills the viewport, so Leaflet's ring outside its box would be
-   off screen, and one inside it is painted over by the tile and route
-   panes. This one is a layer above the panes and below the controls. */
-.leaflet-container:focus-visible { outline: none; }
-.leaflet-container:focus-visible::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 750;
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-  pointer-events: none;
-}
+/* No ring around the map when it has the focus: it fills the page, so
+   the ring read as a purple border round the whole site. */
+.leaflet-container:focus, .leaflet-container:focus-visible { outline: none; }
 .leaflet-top .leaflet-control { margin-top: calc(var(--inset) + env(safe-area-inset-top, 0px)); }
 .leaflet-right .leaflet-control { margin-right: calc(var(--inset) + env(safe-area-inset-right, 0px)); }
 /* The sheet or the dock covers the bottom of the map, so the attribution
@@ -2874,12 +2864,33 @@ html.plotted #plot { display: none; }
 }
 #viewer:focus { outline: none; }
 #viewer::backdrop { background: transparent; }
+/* Behind the photo: the page blurred out of focus, and over it a soft
+   glow made from the photo on screen, so each photo sits in its own
+   light instead of on flat black. A vignette keeps the edges dark so
+   the photo stays the brightest thing there. */
 .v-back {
   position: absolute;
   inset: 0;
-  background: rgba(9, 9, 13, 0.94);
-  -webkit-backdrop-filter: blur(24px) saturate(120%);
-  backdrop-filter: blur(24px) saturate(120%);
+  overflow: hidden;
+  background: rgba(8, 8, 12, 0.55);
+  -webkit-backdrop-filter: blur(40px) saturate(140%);
+  backdrop-filter: blur(40px) saturate(140%);
+}
+.v-back .amb {
+  position: absolute;
+  inset: -15%;
+  width: 130%;
+  height: 130%;
+  object-fit: cover;
+  filter: blur(70px) saturate(1.5) brightness(0.6);
+  opacity: 0.85;
+  pointer-events: none;
+}
+.v-back::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 45%, rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, 0.55) 100%);
 }
 .v-stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
 .v-frame {
@@ -2891,6 +2902,7 @@ html.plotted #plot { display: none; }
   transform-origin: 50% 50%;
   will-change: transform;
   cursor: zoom-out;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3), 0 30px 90px -20px rgba(0, 0, 0, 0.75);
 }
 .v-frame img {
   position: absolute;
@@ -2911,7 +2923,7 @@ html.plotted #plot { display: none; }
 .v-ui { transition: opacity 0.25s var(--ease), transform 0.3s var(--ease); }
 #viewer.bare .v-ui { opacity: 0; pointer-events: none; }
 #viewer.bare .v-bar { transform: translateY(-8px); }
-#viewer.bare .v-cap { transform: translateY(8px); }
+#viewer.bare .v-foot { transform: translateY(8px); }
 .v-bar {
   position: absolute;
   top: 0;
@@ -2979,14 +2991,49 @@ html.plotted #plot { display: none; }
 @media (hover: none), (max-width: 767px) {
   .v-nav { display: none; }
 }
-.v-cap {
+.v-foot {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 0 24px max(18px, env(safe-area-inset-bottom));
+  padding: 0 0 max(14px, env(safe-area-inset-bottom));
   text-align: center;
   pointer-events: none;
+}
+.v-text { padding: 0 24px; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5); }
+/* Every photo in a row under the one on screen, the current one centred
+   and lit, so you can see where you are in the trip and jump ahead. */
+.v-strip {
+  display: flex;
+  gap: 6px;
+  margin: 14px 0 0;
+  padding: 6px 50%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  pointer-events: auto;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
+}
+.v-strip::-webkit-scrollbar { display: none; }
+.v-strip button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg, #333);
+  opacity: 0.45;
+  cursor: pointer;
+  transition: opacity 0.25s var(--ease), transform 0.35s var(--spring), box-shadow 0.25s var(--ease);
+}
+.v-strip button img { display: block; width: 100%; height: 100%; object-fit: cover; }
+@media (hover: hover) { .v-strip button:hover { opacity: 0.85; transform: translateY(-2px); } }
+.v-strip button.on { opacity: 1; transform: scale(1.12); box-shadow: 0 0 0 2px #fff, 0 6px 16px rgba(0, 0, 0, 0.5); }
+@media (max-width: 767px) {
+  .v-strip { gap: 4px; margin-top: 10px; }
+  .v-strip button { width: 36px; height: 36px; border-radius: 6px; }
 }
 .v-caption { margin: 0 auto 6px; max-width: 40em; font-size: 15px; font-weight: 550; line-height: 1.35; text-wrap: balance; }
 .v-caption:empty { display: none; }
@@ -3238,9 +3285,12 @@ html.plotted #plot { display: none; }
   <button class="v-nav v-next v-ui" type="button" aria-label="Next photo">
     <svg viewBox="0 0 14 14" aria-hidden="true" focusable="false"><path d="M5.4 3.2 9.1 7l-3.7 3.8"></path></svg>
   </button>
-  <div class="v-cap v-ui">
-    <p class="v-caption"></p>
-    <p class="v-meta"><span class="swatch" aria-hidden="true"></span><span class="v-when"></span></p>
+  <div class="v-foot v-ui">
+    <div class="v-text">
+      <p class="v-caption"></p>
+      <p class="v-meta"><span class="swatch" aria-hidden="true"></span><span class="v-when"></span></p>
+    </div>
+    <div class="v-strip" aria-hidden="true"></div>
   </div>
 </dialog>
 <script id="trip-data" type="application/json">__TRIP_DATA__</script>
@@ -5498,7 +5548,7 @@ html.plotted #plot { display: none; }
     const wide = W >= 768;
     const side = wide ? 88 : 12;
     const top = 60;
-    const bottom = ph.caption ? 92 : 64;
+    const bottom = (wide ? 124 : 112) + (ph.caption ? 26 : 0);
     const aw = Math.max(80, W - side * 2);
     const ah = Math.max(80, H - top - bottom);
     const s = Math.min(aw / ph.w, ah / ph.h, 1.5);
@@ -5561,6 +5611,63 @@ html.plotted #plot { display: none; }
     vPrev.disabled = vk === 0;
     vNext.disabled = vk === PHOTOS.length - 1;
     photoDlg.setAttribute('aria-label', photoLabel(vk));
+    glowFor(vk);
+    markStrip(vk);
+  }
+  // The glow behind the photo: its thumbnail blown up and blurred, the
+  // new one fading in over the last.
+  let glowK = -1;
+  function glowFor(k) {
+    if (k === glowK) return;
+    glowK = k;
+    const img = document.createElement('img');
+    img.className = 'amb';
+    img.alt = '';
+    img.src = PHOTOS[k].thumb;
+    vBack.appendChild(img);
+    const olds = Array.prototype.slice.call(vBack.querySelectorAll('.amb')).filter(function (n) { return n !== img; });
+    const drop = function () { olds.forEach(function (n) { n.remove(); }); };
+    if (!canAnimate || !olds.length) { drop(); return; }
+    img.animate([{ opacity: 0 }, { opacity: 0.85 }], { duration: 600, easing: EASE_UI }).finished.then(drop, drop);
+  }
+  // The strip is built the first time the viewer opens, and lazy, so a
+  // trip of hundreds only loads the thumbnails near the one on screen.
+  const vStrip = photoDlg.querySelector('.v-strip');
+  function buildStrip() {
+    if (vStrip.firstChild) return;
+    PHOTOS.forEach(function (ph, k) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.tabIndex = -1;
+      b.style.setProperty('--bg', ph.bg || '');
+      const img = document.createElement('img');
+      img.alt = '';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.draggable = false;
+      img.src = ph.thumb;
+      b.appendChild(img);
+      b.addEventListener('click', function () { jumpPhoto(k); });
+      vStrip.appendChild(b);
+    });
+  }
+  function markStrip(k) {
+    buildStrip();
+    const on = vStrip.querySelector('.on');
+    if (on) on.classList.remove('on');
+    const b = vStrip.children[k];
+    if (!b) return;
+    b.classList.add('on');
+    const left = b.offsetLeft - vStrip.clientWidth / 2 + b.offsetWidth / 2;
+    vStrip.scrollTo({ left: left, behavior: canAnimate && photoDlg.open ? 'smooth' : 'auto' });
+  }
+  function jumpPhoto(to) {
+    if (to === vk || to < 0 || to >= PHOTOS.length || vBusy) return;
+    if (Math.abs(to - vk) === 1) { stepPhoto(to - vk); return; }
+    const dir = to > vk ? 1 : -1;
+    vk = to - dir;
+    sideFrames();
+    stepPhoto(dir);
   }
   // Where a photo's thumbnail is on screen now, to grow from or shrink
   // back into: the strip it was opened from, or else its pin, if either
@@ -5618,6 +5725,7 @@ html.plotted #plot { display: none; }
     vFrame = makeFrame(k);
     fillViewer();
     photoDlg.showModal();
+    markStrip(k);
     vClose.focus({ preventScroll: true });
     sideFrames();
     if (!canAnimate) return;
@@ -5643,6 +5751,9 @@ html.plotted #plot { display: none; }
     const shut = function () {
       vBusy = null;
       photoDlg.close();
+      // The fades out hold their last frame; let them go, or the next
+      // open would ease in and then snap back to hidden.
+      [vBack].concat(vUi).forEach(function (n) { n.getAnimations().forEach(function (a) { a.cancel(); }); });
       while (vStage.firstChild) vStage.removeChild(vStage.firstChild);
       vFrame = null;
       vSide = {};
@@ -5843,16 +5954,12 @@ html.plotted #plot { display: none; }
     if (k === 'ArrowRight' || k === 'ArrowLeft') { e.preventDefault(); stepPhoto(k === 'ArrowRight' ? 1 : -1); return; }
     if (k === 'Home' || k === 'End') {
       e.preventDefault();
-      const to = k === 'Home' ? 0 : PHOTOS.length - 1;
-      if (to === vk) return;
-      vk = to - (to > vk ? 1 : -1);
-      sideFrames();
-      stepPhoto(to > vk ? 1 : -1);
+      jumpPhoto(k === 'Home' ? 0 : PHOTOS.length - 1);
       return;
     }
     if (k !== 'Tab') return;
     const stops = Array.prototype.filter.call(photoDlg.querySelectorAll('button'),
-      function (n) { return !n.disabled && n.offsetParent !== null; });
+      function (n) { return !n.disabled && n.tabIndex >= 0 && n.offsetParent !== null; });
     if (!stops.length) { e.preventDefault(); return; }
     const first = stops[0];
     const last = stops[stops.length - 1];
