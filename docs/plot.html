@@ -2688,6 +2688,311 @@ html.plotted #plot { display: none; }
   .plot-drop, .plot-demo { transition: none; }
   .plot-drop[aria-busy="true"] svg { animation: none; opacity: 0.5; }
 }
+/* Photos. A pin is the photo itself in a white frame with a short tail
+   to the spot it was taken, so the map reads as places first and pins
+   second. Photos close together at the current zoom share one pin, drawn
+   as a little stack with a count. The frame stays light on the dark map
+   too: a photo reads best on a mat. */
+:root { --pin-frame: #ffffff; --pin-ring: rgba(16, 24, 64, 0.16); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --pin-frame: #ececf1; --pin-ring: rgba(0, 0, 0, 0.5); }
+}
+:root[data-theme="dark"] { --pin-frame: #ececf1; --pin-ring: rgba(0, 0, 0, 0.5); }
+.leaflet-marker-icon.photo-pin {
+  border: 0;
+  background: none;
+  outline: none;
+  cursor: pointer;
+}
+/* Leaflet positions the icon with a transform, so everything that moves
+   on its own (the pop, the lift, the fade) moves this span inside it. */
+.photo-pin .pin {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% calc(100% + 8px);
+  transition: opacity 0.3s var(--ease), transform 0.42s var(--spring), filter 0.3s var(--ease);
+}
+.photo-pin .ph, .photo-pin .deck {
+  position: absolute;
+  inset: 0;
+  border-radius: 11px;
+  background: var(--pin-frame);
+  box-shadow: 0 0 0 1px var(--pin-ring), var(--shadow-chip);
+}
+.photo-pin .ph { overflow: hidden; border: 2px solid var(--pin-frame); background: var(--bg, #8a8a94); }
+.photo-pin .ph img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 9px;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.35s var(--ease), transform 0.5s var(--ease);
+}
+.photo-pin .ph img.in, .ph-thumb img.in { opacity: 1; }
+.photo-pin .deck.d1 { transform: rotate(7deg) translate(3px, -1px); }
+.photo-pin .deck.d2 { transform: rotate(-6deg) translate(-3px, -1px); }
+.photo-pin .tail {
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 2px;
+  background: var(--pin-frame);
+  box-shadow: 1px 1px 0 0 var(--pin-ring);
+  transform: rotate(45deg);
+}
+.photo-pin .n {
+  position: absolute;
+  top: -8px;
+  right: -10px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 0 0 2px var(--pin-frame);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+@media (hover: hover) {
+  .photo-pin:hover .pin { transform: translateY(-3px) scale(1.08); }
+  .photo-pin:hover .ph img { transform: scale(1.08); }
+  .photo-pin:hover .deck.d1 { transform: rotate(11deg) translate(6px, -2px); }
+  .photo-pin:hover .deck.d2 { transform: rotate(-10deg) translate(-6px, -2px); }
+}
+.photo-pin .deck { transition: transform 0.42s var(--spring); }
+.photo-pin:active .pin { transform: scale(0.94); transition-duration: 0.12s; }
+.photo-pin:focus-visible .ph { box-shadow: 0 0 0 2px var(--accent), var(--shadow-chip); }
+/* Behind a picked day, or still ahead of the playing marker, a pin steps
+   back with its line. */
+.photo-pin.dim .pin { opacity: 0.3; transform: scale(0.82); filter: grayscale(1); }
+.photo-pin.ahead .pin { opacity: 0.55; transform: scale(0.9); }
+.photo-pin.lifted { z-index: 1000 !important; }
+
+/* Strips of thumbnails: the day's in the card and every photo in the
+   panel. A row that scrolls sideways, so a hundred photos cost one line
+   of the panel, and it fades at the edge to say there is more. */
+.ph-strip {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 2px 0 6px;
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.ph-strip::-webkit-scrollbar { display: none; }
+.ph-strip li { flex: none; scroll-snap-align: start; }
+.ph-thumb {
+  position: relative;
+  display: block;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  background: var(--bg, var(--row-hover));
+  cursor: pointer;
+  transition: transform 0.42s var(--spring), box-shadow 0.2s var(--ease);
+}
+.ph-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.35s var(--ease), transform 0.5s var(--ease);
+}
+.ph-thumb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .ph-thumb:hover { transform: translateY(-2px); box-shadow: var(--shadow-lift); }
+  .ph-thumb:hover img { transform: scale(1.06); }
+}
+.ph-thumb:active { transform: scale(0.95); transition-duration: 0.12s; }
+.ph-thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dc-photos { padding: 12px 0 8px; border-top: 1px solid var(--hairline); }
+.dc-photos[hidden], #photo-sec[hidden] { display: none; }
+.dc-photos .ph-strip { margin: 0 -16px; padding-left: 16px; padding-right: 16px; scroll-padding: 0 16px; }
+.ph-label {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.ph-n { font-variant-numeric: tabular-nums; color: var(--faint); letter-spacing: 0.02em; }
+#photo-head .ph-n { order: 2; }
+#photo-sec .ph-strip { padding: 2px var(--gut) 6px; scroll-padding: 0 var(--gut); }
+#photo-sec .ph-thumb { width: 84px; height: 84px; }
+
+/* The viewer. Always dark whatever the theme, the way a photo app is: a
+   photo on black reads as the photo, and on white as a thing on a page.
+   It opens by growing out of the thumbnail that was tapped and closes
+   back into it, so the eye never loses where the photo came from. */
+#viewer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #f4f4f7;
+  overflow: hidden;
+  color-scheme: dark;
+}
+#viewer:focus { outline: none; }
+#viewer::backdrop { background: transparent; }
+.v-back {
+  position: absolute;
+  inset: 0;
+  background: rgba(9, 9, 13, 0.94);
+  -webkit-backdrop-filter: blur(24px) saturate(120%);
+  backdrop-filter: blur(24px) saturate(120%);
+}
+.v-stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
+.v-frame {
+  position: absolute;
+  margin: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--bg, #222);
+  transform-origin: 50% 50%;
+  will-change: transform;
+  cursor: zoom-out;
+}
+.v-frame img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+/* The small copy is on screen at once, already loaded from the pin; the
+   full one fades in over it when it arrives. */
+.v-frame .hi { opacity: 0; transition: opacity 0.4s var(--ease); }
+.v-frame.ready .hi { opacity: 1; }
+.v-ui { transition: opacity 0.25s var(--ease), transform 0.3s var(--ease); }
+#viewer.bare .v-ui { opacity: 0; pointer-events: none; }
+#viewer.bare .v-bar { transform: translateY(-8px); }
+#viewer.bare .v-cap { transform: translateY(8px); }
+.v-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: max(10px, env(safe-area-inset-top)) 10px 0 20px;
+}
+.v-count { flex: 1; font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.66); font-variant-numeric: tabular-nums; }
+.v-map {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px 0 11px;
+  border: 0;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease), transform 0.42s var(--spring);
+}
+.v-map svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+.v-map:active { transform: scale(0.96); }
+#viewer .icon-btn { color: #fff; }
+@media (hover: hover) {
+  .v-map:hover { background: rgba(255, 255, 255, 0.18); }
+  #viewer .icon-btn:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+  #viewer .v-close:hover svg { transform: rotate(90deg); }
+}
+#viewer button:focus-visible { outline: 2px solid #a79bfe; outline-offset: 2px; }
+.v-nav {
+  position: absolute;
+  top: 50%;
+  width: 48px;
+  height: 48px;
+  margin-top: -24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  cursor: pointer;
+  transition: opacity 0.25s var(--ease), background-color 0.15s var(--ease), transform 0.42s var(--spring);
+}
+.v-nav svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.36s var(--spring); }
+.v-prev { left: 20px; }
+.v-next { right: 20px; }
+.v-nav[disabled] { opacity: 0; pointer-events: none; }
+@media (hover: hover) {
+  .v-nav:hover { background: rgba(255, 255, 255, 0.2); }
+  .v-prev:hover svg { transform: translateX(-2px); }
+  .v-next:hover svg { transform: translateX(2px); }
+}
+.v-nav:active { transform: scale(0.92); }
+/* A finger swipes, so the arrows stay off a touch screen. */
+@media (hover: none), (max-width: 767px) {
+  .v-nav { display: none; }
+}
+.v-cap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0 24px max(18px, env(safe-area-inset-bottom));
+  text-align: center;
+  pointer-events: none;
+}
+.v-caption { margin: 0 auto 6px; max-width: 40em; font-size: 15px; font-weight: 550; line-height: 1.35; text-wrap: balance; }
+.v-caption:empty { display: none; }
+.v-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.6);
+  font-variant-numeric: tabular-nums;
+}
+.v-meta .swatch { flex: none; width: 16px; height: 4px; border-radius: 2px; background: var(--day, #888); }
 </style>
 </head>
 <body>
@@ -2837,6 +3142,10 @@ html.plotted #plot { display: none; }
       <h2 id="dc-title" tabindex="-1"></h2>
       <p class="dc-when"></p>
       <dl class="dc-stats"></dl>
+      <div class="dc-photos" hidden>
+        <p class="ph-label"><span>Photos</span><span class="ph-n"></span></p>
+        <ul class="ph-strip" aria-label="Photos from this day"></ul>
+      </div>
       <ul class="dc-wx" aria-label="Weather" hidden></ul>
       <ul class="dc-provs" aria-label="Provinces"></ul>
       <div class="dc-night"></div>
@@ -2844,6 +3153,10 @@ html.plotted #plot { display: none; }
     <p id="dc-live" class="vh" aria-live="polite"></p>
   </section>
   <section id="totals" aria-label="Trip totals"></section>
+  <section id="photo-sec" aria-labelledby="photo-head" hidden>
+    <h2 id="photo-head" class="section-head">Photos <span class="ph-n"></span></h2>
+    <ul class="ph-strip" aria-label="Every photo, in the order taken"></ul>
+  </section>
   <h2 id="days-head" class="section-head">Days</h2>
   <div id="days-wrap">
   <table id="days" class="collapsed" aria-labelledby="days-head">
@@ -2888,6 +3201,30 @@ html.plotted #plot { display: none; }
     <div><dt><kbd>?</kbd></dt><dd>These shortcuts</dd></div>
     <div><dt><kbd>+</kbd><kbd><span aria-hidden="true">&minus;</span><span class="vh">Minus</span></kbd></dt><dd>Zoom, while the map has the focus; the arrows then pan it</dd></div>
   </dl>
+</dialog>
+<dialog id="viewer" aria-label="Photo">
+  <div class="v-back" aria-hidden="true"></div>
+  <div class="v-stage"></div>
+  <div class="v-bar v-ui">
+    <span class="v-count" aria-live="polite"></span>
+    <button class="v-map" type="button">
+      <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 14.2s4.6-4.1 4.6-7.6a4.6 4.6 0 0 0-9.2 0c0 3.5 4.6 7.6 4.6 7.6z"></path><circle cx="8" cy="6.6" r="1.7"></circle></svg>
+      <span>Show on map</span>
+    </button>
+    <button class="v-close icon-btn" type="button" aria-label="Close">
+      <svg viewBox="0 0 14 14" aria-hidden="true" focusable="false"><path d="M3.8 3.8l6.4 6.4M10.2 3.8l-6.4 6.4"></path></svg>
+    </button>
+  </div>
+  <button class="v-nav v-prev v-ui" type="button" aria-label="Previous photo">
+    <svg viewBox="0 0 14 14" aria-hidden="true" focusable="false"><path d="M8.6 3.2 4.9 7l3.7 3.8"></path></svg>
+  </button>
+  <button class="v-nav v-next v-ui" type="button" aria-label="Next photo">
+    <svg viewBox="0 0 14 14" aria-hidden="true" focusable="false"><path d="M5.4 3.2 9.1 7l-3.7 3.8"></path></svg>
+  </button>
+  <div class="v-cap v-ui">
+    <p class="v-caption"></p>
+    <p class="v-meta"><span class="swatch" aria-hidden="true"></span><span class="v-when"></span></p>
+  </div>
 </dialog>
 <script id="trip-data" type="application/json">null</script>
 <script>
@@ -3939,6 +4276,7 @@ html.plotted #plot { display: none; }
       }
       if (dot.options.opacity !== o) dot.setStyle({ opacity: o, fillOpacity: o });
     });
+    stylePins();
     fadeChart();
   }
 
@@ -4182,6 +4520,7 @@ html.plotted #plot { display: none; }
     });
     cardProvs.hidden = !(day.provinces && day.provinces.length);
     nightRow(d);
+    fillCardPhotos(d);
     const last = TRIP.days.length - 1;
     prevBtn.setAttribute('aria-disabled', d === 0 ? 'true' : 'false');
     nextBtn.setAttribute('aria-disabled', d === last ? 'true' : 'false');
@@ -4896,6 +5235,625 @@ html.plotted #plot { display: none; }
     nightDots.forEach(function (dot) { dot.setRadius(r); });
   });
 
+  // Photos, from tools/photos.py by way of build.py: each one already
+  // carries the fix it belongs to, so the map, the day card and playback
+  // all agree on where and when it was taken. A trip without any (and the
+  // plot page) skips all of this.
+  const PHOTOS = TRIP.photos || [];
+  const photoDlg = document.getElementById('viewer');
+  const PIN = 44;
+  // Two pins closer than this at the current zoom become one stack.
+  const PIN_GAP = 56;
+  const EASE_PHOTO = 'cubic-bezier(0.3, 1.12, 0.42, 1)';
+  map.createPane('photos').style.zIndex = '442';
+  let pins = [];
+  const pinFor = [];
+
+  function photoLabel(k) {
+    const ph = PHOTOS[k];
+    let text = 'Photo ' + (k + 1) + ' of ' + PHOTOS.length + ', ' + weekdayLabel(ph.day);
+    if (ph.clock) text += ', ' + ph.clock;
+    if (ph.caption) text += ', ' + ph.caption;
+    return text;
+  }
+  // A thumbnail fades in once it has loaded instead of painting in rows.
+  function photoImg(src, eager) {
+    const img = document.createElement('img');
+    img.alt = '';
+    img.decoding = 'async';
+    img.draggable = false;
+    if (!eager) img.loading = 'lazy';
+    const show = function () { img.classList.add('in'); };
+    img.addEventListener('load', show);
+    img.addEventListener('error', show);
+    img.src = src;
+    if (img.complete && img.naturalWidth) show();
+    return img;
+  }
+
+  function pinIcon(members) {
+    const ph = PHOTOS[coverOf(members)];
+    const wrap = el('span', 'pin');
+    wrap.appendChild(el('span', 'tail'));
+    if (members.length > 1) {
+      wrap.appendChild(el('span', 'deck d2'));
+      wrap.appendChild(el('span', 'deck d1'));
+    }
+    const frame = el('span', 'ph');
+    frame.style.setProperty('--bg', ph.bg || '');
+    frame.appendChild(photoImg(ph.thumb, true));
+    wrap.appendChild(frame);
+    if (members.length > 1) wrap.appendChild(el('span', 'n', String(members.length)));
+    return L.divIcon({ className: 'photo-pin', html: wrap, iconSize: [PIN, PIN], iconAnchor: [PIN / 2, PIN + 8] });
+  }
+  // A stack shows the picked day's first photo if it holds one.
+  function coverOf(members) {
+    if (selectedDay !== null) {
+      for (let j = 0; j < members.length; j++) if (PHOTOS[members[j]].day === selectedDay) return members[j];
+    }
+    return members[0];
+  }
+  function groupPhotos() {
+    const z = map.getZoom();
+    const groups = [];
+    PHOTOS.forEach(function (ph, k) {
+      const p = map.project([ph.lat, ph.lon], z);
+      for (let g = 0; g < groups.length; g++) {
+        if (groups[g].p.distanceTo(p) < PIN_GAP) { groups[g].members.push(k); return; }
+      }
+      groups.push({ p: p, members: [k] });
+    });
+    return groups;
+  }
+  function addPin(members) {
+    const k = members[0];
+    const pin = { key: members.join(','), members: members, cover: coverOf(members) };
+    pin.marker = L.marker([PHOTOS[k].lat, PHOTOS[k].lon], {
+      pane: 'photos', icon: pinIcon(members), keyboard: true, riseOnHover: true
+    });
+    pin.marker.on('click', function (e) {
+      L.DomEvent.stop(e);
+      openViewer(pin.cover, pin.marker.getElement().querySelector('.ph'));
+    });
+    pin.marker.addTo(map);
+    const node = pin.marker.getElement();
+    node.setAttribute('role', 'button');
+    node.setAttribute('aria-label', members.length > 1
+      ? members.length + ' photos here, from ' + weekdayLabel(PHOTOS[k].day) + ', open the first'
+      : photoLabel(k));
+    members.forEach(function (m) { pinFor[m] = pin; });
+    return pin;
+  }
+  // Pins that stay the same keep their element; a stack that splits as
+  // the map zooms in fades out while the pins it held pop up in place.
+  function layoutPins(quiet) {
+    if (!PHOTOS.length) return;
+    const groups = groupPhotos();
+    const want = {};
+    groups.forEach(function (g) { want[g.members.join(',')] = g.members; });
+    const kept = [];
+    pins.forEach(function (pin) {
+      if (want[pin.key]) { kept.push(pin); delete want[pin.key]; return; }
+      const node = pin.marker.getElement();
+      const inner = node && node.querySelector('.pin');
+      if (!canAnimate || quiet || !inner) { map.removeLayer(pin.marker); return; }
+      node.style.pointerEvents = 'none';
+      inner.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.6)' }],
+        { duration: 160, easing: EASE_UI, fill: 'forwards' }).onfinish = function () { map.removeLayer(pin.marker); };
+    });
+    pins = kept;
+    Object.keys(want).forEach(function (key, n) {
+      const pin = addPin(want[key]);
+      pins.push(pin);
+      const inner = pin.marker.getElement().querySelector('.pin');
+      if (canAnimate && !quiet && inner) pop(inner, 60 + Math.min(n, 12) * 18, 360);
+    });
+    stylePins();
+  }
+  // The same looks as the lines: faded off a picked day, softer ahead of
+  // the marker while it plays.
+  function stylePins() {
+    if (!pinsLive) return;
+    pins.forEach(function (pin) {
+      const node = pin.marker.getElement();
+      if (!node) return;
+      let dim = false;
+      let ahead = false;
+      if (selectedDay !== null) {
+        dim = !pin.members.some(function (k) { return PHOTOS[k].day === selectedDay; });
+      } else if (playing) {
+        const d = points[current][5];
+        ahead = pin.members.every(function (k) { return PHOTOS[k].day > d; });
+      }
+      node.classList.toggle('dim', dim);
+      node.classList.toggle('ahead', ahead);
+      const cover = coverOf(pin.members);
+      if (cover !== pin.cover) {
+        pin.cover = cover;
+        const img = node.querySelector('.ph img');
+        if (img) img.src = PHOTOS[cover].thumb;
+        node.querySelector('.ph').style.setProperty('--bg', PHOTOS[cover].bg || '');
+      }
+    });
+  }
+  // Playback lifts each photo as the marker drives past it.
+  function photoPass(from, to) {
+    if (!canAnimate || !PHOTOS.length) return;
+    const seen = [];
+    PHOTOS.forEach(function (ph, k) {
+      if (ph.idx <= from || ph.idx > to) return;
+      const pin = pinFor[k];
+      if (!pin || seen.indexOf(pin) >= 0) return;
+      seen.push(pin);
+      bouncePin(pin);
+    });
+  }
+  function bouncePin(pin) {
+    const node = pin.marker.getElement();
+    const inner = node && node.querySelector('.pin');
+    if (!inner || !canAnimate) return;
+    inner.animate([
+      { transform: 'scale(1)' }, { transform: 'translateY(-6px) scale(1.28)', offset: 0.35 }, { transform: 'scale(1)' }
+    ], { duration: 620, easing: 'ease-out', composite: 'add' });
+  }
+  function revealPins(at) {
+    pins.forEach(function (pin) {
+      const inner = pin.marker.getElement() && pin.marker.getElement().querySelector('.pin');
+      if (inner) introAnims.push(pop(inner, at(PHOTOS[pin.members[0]].idx), 360));
+    });
+  }
+  // The pins go on with the rest of the map at load, once playback and
+  // the picked day they are styled by exist; a zoom before then has
+  // nothing to regroup.
+  let pinsLive = false;
+  function startPins() {
+    if (!PHOTOS.length) return;
+    pinsLive = true;
+    layoutPins(true);
+    map.on('zoomend', function () { layoutPins(false); });
+  }
+
+  // The strips. One builder for the card's and the panel's, so a thumb
+  // looks and opens the same wherever it is.
+  function fillStrip(list, ks) {
+    while (list.firstChild) list.removeChild(list.firstChild);
+    ks.forEach(function (k) {
+      const ph = PHOTOS[k];
+      const li = el('li');
+      const b = el('button', 'ph-thumb');
+      b.type = 'button';
+      b.dataset.photo = String(k);
+      b.style.setProperty('--bg', ph.bg || '');
+      b.setAttribute('aria-label', photoLabel(k));
+      b.appendChild(photoImg(ph.thumb, false));
+      b.addEventListener('click', function () { openViewer(k, b); });
+      li.appendChild(b);
+      list.appendChild(li);
+    });
+  }
+  const cardPhotos = card.querySelector('.dc-photos');
+  function fillCardPhotos(d) {
+    const ks = [];
+    PHOTOS.forEach(function (ph, k) { if (ph.day === d) ks.push(k); });
+    cardPhotos.hidden = !ks.length;
+    if (!ks.length) return;
+    cardPhotos.querySelector('.ph-n').textContent = String(ks.length);
+    const list = cardPhotos.querySelector('.ph-strip');
+    fillStrip(list, ks);
+    list.scrollLeft = 0;
+  }
+  const photoSec = document.getElementById('photo-sec');
+  if (PHOTOS.length) {
+    photoSec.hidden = false;
+    photoSec.querySelector('.ph-n').textContent = String(PHOTOS.length);
+    fillStrip(photoSec.querySelector('.ph-strip'), PHOTOS.map(function (ph, k) { return k; }));
+    const keysPhoto = document.querySelector('.keys-photo');
+    if (keysPhoto) keysPhoto.hidden = false;
+  }
+
+  // The viewer. The photo on screen sits in a frame sized to fit, and the
+  // one either side waits just off screen while a finger drags, so a
+  // swipe shows the next photo coming rather than a blank.
+  const vStage = photoDlg.querySelector('.v-stage');
+  const vBack = photoDlg.querySelector('.v-back');
+  const vCount = photoDlg.querySelector('.v-count');
+  const vCaption = photoDlg.querySelector('.v-caption');
+  const vWhen = photoDlg.querySelector('.v-when');
+  const vSwatch = photoDlg.querySelector('.v-meta .swatch');
+  const vPrev = photoDlg.querySelector('.v-prev');
+  const vNext = photoDlg.querySelector('.v-next');
+  const vClose = photoDlg.querySelector('.v-close');
+  const vMap = photoDlg.querySelector('.v-map');
+  const vUi = Array.prototype.slice.call(photoDlg.querySelectorAll('.v-ui'));
+  const SLIDE_GAP = 24;
+  let vk = -1;
+  let vFrame = null;
+  let vSide = {};
+  let vFrom = null;
+  let vBackTo = null;
+  let vBusy = null;
+
+  // Room for the bar on top and the caption under, and on a wide screen
+  // for the arrows at the sides.
+  function frameBox(ph) {
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const wide = W >= 768;
+    const side = wide ? 88 : 12;
+    const top = 60;
+    const bottom = ph.caption ? 92 : 64;
+    const aw = Math.max(80, W - side * 2);
+    const ah = Math.max(80, H - top - bottom);
+    const s = Math.min(aw / ph.w, ah / ph.h, 1.5);
+    const w = Math.round(ph.w * s);
+    const h = Math.round(ph.h * s);
+    return { x: Math.round((W - w) / 2), y: Math.round(top + (ah - h) / 2), w: w, h: h };
+  }
+  function makeFrame(k) {
+    const ph = PHOTOS[k];
+    const f = document.createElement('figure');
+    f.className = 'v-frame';
+    f.style.setProperty('--bg', ph.bg || '');
+    const lo = document.createElement('img');
+    lo.className = 'lo';
+    lo.alt = '';
+    lo.src = ph.thumb;
+    const hi = document.createElement('img');
+    hi.className = 'hi';
+    hi.alt = ph.caption || '';
+    hi.decoding = 'async';
+    hi.addEventListener('load', function () { f.classList.add('ready'); });
+    hi.src = ph.src;
+    if (hi.complete && hi.naturalWidth) f.classList.add('ready');
+    f.appendChild(lo);
+    f.appendChild(hi);
+    f.dataset.k = String(k);
+    placeFrame(f, k);
+    vStage.appendChild(f);
+    return f;
+  }
+  function placeFrame(f, k) {
+    const b = frameBox(PHOTOS[k]);
+    f.style.left = b.x + 'px';
+    f.style.top = b.y + 'px';
+    f.style.width = b.w + 'px';
+    f.style.height = b.h + 'px';
+    f._box = b;
+  }
+  // The photos either side wait off screen, already loading, so paging on
+  // shows a photo and not its placeholder.
+  function sideFrames() {
+    [-1, 1].forEach(function (dir) {
+      const k = vk + dir;
+      if (vSide[dir] && Number(vSide[dir].dataset.k) === k) return;
+      if (vSide[dir]) vSide[dir].remove();
+      vSide[dir] = k >= 0 && k < PHOTOS.length ? makeFrame(k) : null;
+      if (vSide[dir]) vSide[dir].style.transform = 'translateX(' + dir * (window.innerWidth + SLIDE_GAP) + 'px)';
+    });
+  }
+  function fillViewer() {
+    const ph = PHOTOS[vk];
+    vCount.textContent = (vk + 1) + ' of ' + PHOTOS.length;
+    vCaption.textContent = ph.caption || '';
+    const day = TRIP.days[ph.day];
+    vSwatch.style.setProperty('--day', day.color);
+    const bits = ['Day ' + (ph.day + 1), weekdayLabel(ph.day)];
+    if (ph.clock) bits.push(ph.clock);
+    bits.push(fmtInt(points[ph.idx][4]) + ' km in');
+    vWhen.textContent = bits.join(', ');
+    vPrev.disabled = vk === 0;
+    vNext.disabled = vk === PHOTOS.length - 1;
+    photoDlg.setAttribute('aria-label', photoLabel(vk));
+  }
+  // Where a photo's thumbnail is on screen now, to grow from or shrink
+  // back into: the strip it was opened from, or else its pin, if either
+  // can be seen.
+  function thumbFor(k) {
+    const tries = [];
+    if (vFrom && vFrom.closest) {
+      const strip = vFrom.closest('.ph-strip');
+      if (strip) tries.push(strip.querySelector('[data-photo="' + k + '"]'));
+    }
+    const pin = pinFor[k];
+    if (pin && pin.marker.getElement()) tries.push(pin.marker.getElement().querySelector('.ph'));
+    for (let j = 0; j < tries.length; j++) {
+      const n = tries[j];
+      if (!n) continue;
+      const r = n.getBoundingClientRect();
+      if (r.width < 4 || r.bottom < 0 || r.right < 0 || r.top > window.innerHeight || r.left > window.innerWidth) continue;
+      if (getComputedStyle(n).visibility === 'hidden') continue;
+      return { node: n, rect: r };
+    }
+    return null;
+  }
+  // The frame drawn over a thumbnail: scaled to cover it and clipped to
+  // its square, with its rounded corners.
+  function overThumb(box, r, radius) {
+    const s = Math.max(r.width / box.w, r.height / box.h);
+    const ix = Math.max(0, (box.w - r.width / s) / 2);
+    const iy = Math.max(0, (box.h - r.height / s) / 2);
+    const tx = r.left + r.width / 2 - (box.x + box.w / 2);
+    const ty = r.top + r.height / 2 - (box.y + box.h / 2);
+    return {
+      transform: 'translate(' + tx.toFixed(1) + 'px, ' + ty.toFixed(1) + 'px) scale(' + s.toFixed(4) + ')',
+      clipPath: 'inset(' + iy.toFixed(1) + 'px ' + ix.toFixed(1) + 'px round ' + (radius / s).toFixed(1) + 'px)'
+    };
+  }
+  function fadeUi(show, delay) {
+    if (!canAnimate) return;
+    vUi.forEach(function (n) {
+      n.animate([{ opacity: show ? 0 : 1 }, { opacity: show ? 1 : 0 }],
+        { duration: show ? 260 : 140, delay: delay || 0, easing: EASE_UI, fill: show ? 'backwards' : 'forwards' });
+    });
+  }
+
+  function openViewer(k, from) {
+    if (!PHOTOS[k]) return;
+    if (typeof photoDlg.showModal !== 'function') { window.open(PHOTOS[k].src, '_blank', 'noopener'); return; }
+    if (photoDlg.open) return;
+    if (playing) stopPlay();
+    vBackTo = document.activeElement;
+    vFrom = from || null;
+    vk = k;
+    photoDlg.classList.remove('bare');
+    while (vStage.firstChild) vStage.removeChild(vStage.firstChild);
+    vSide = {};
+    vFrame = makeFrame(k);
+    fillViewer();
+    photoDlg.showModal();
+    vClose.focus({ preventScroll: true });
+    sideFrames();
+    if (!canAnimate) return;
+    const t = thumbFor(k);
+    const radius = from && from.classList.contains('ph') ? 9 : 10;
+    vBack.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: EASE_UI });
+    fadeUi(true, 160);
+    if (t) {
+      t.node.style.visibility = 'hidden';
+      const a = vFrame.animate([overThumb(vFrame._box, t.rect, radius),
+        { transform: 'none', clipPath: 'inset(0px 0px round 14px)' }], { duration: 460, easing: EASE_PHOTO });
+      const node = t.node;
+      a.finished.then(function () { node.style.visibility = ''; }, function () { node.style.visibility = ''; });
+    } else {
+      vFrame.animate([{ opacity: 0, transform: 'scale(0.94)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: EASE_UI });
+    }
+  }
+
+  function closeViewer(then) {
+    if (!photoDlg.open || vBusy === 'close') return;
+    vBusy = 'close';
+    const k = vk;
+    const shut = function () {
+      vBusy = null;
+      photoDlg.close();
+      while (vStage.firstChild) vStage.removeChild(vStage.firstChild);
+      vFrame = null;
+      vSide = {};
+      const back = vBackTo;
+      vBackTo = null;
+      if (then) { then(); return; }
+      if (back && back.isConnected && back !== document.body && typeof back.focus === 'function') back.focus({ preventScroll: true });
+    };
+    if (!canAnimate) { shut(); return; }
+    Object.keys(vSide).forEach(function (d) { if (vSide[d]) vSide[d].style.visibility = 'hidden'; });
+    fadeUi(false);
+    const now = getComputedStyle(vFrame).transform;
+    const start = { transform: now === 'none' ? 'none' : now, clipPath: 'inset(0px 0px round 14px)' };
+    const t = then ? null : thumbFor(k);
+    let a;
+    if (t) {
+      t.node.style.visibility = 'hidden';
+      a = vFrame.animate([start, overThumb(vFrame._box, t.rect, t.node.classList.contains('ph') ? 9 : 10)],
+        { duration: 340, easing: 'cubic-bezier(0.32, 0, 0.2, 1)', fill: 'forwards' });
+      const node = t.node;
+      const show = function () { node.style.visibility = ''; };
+      a.finished.then(show, show);
+    } else {
+      a = vFrame.animate([Object.assign({ opacity: 1 }, start), { opacity: 0, transform: 'scale(0.94)', clipPath: start.clipPath }],
+        { duration: 220, easing: EASE_UI, fill: 'forwards' });
+    }
+    vBack.animate([{ opacity: getComputedStyle(vBack).opacity }, { opacity: 0 }],
+      { duration: t ? 340 : 240, easing: EASE_UI, fill: 'forwards' }).finished.then(function () {}, function () {});
+    a.finished.then(shut, shut);
+  }
+
+  // Next or previous: the frames slide a screen over, from wherever a
+  // drag left them.
+  function stepPhoto(dir, dx) {
+    const k = vk + dir;
+    if (k < 0 || k >= PHOTOS.length || vBusy) {
+      if (dx) settleDrag();
+      return;
+    }
+    const span = window.innerWidth + SLIDE_GAP;
+    const old = vFrame;
+    const next = vSide[dir];
+    const other = vSide[-dir];
+    if (other) other.remove();
+    vk = k;
+    vFrame = next;
+    vSide = {};
+    vSide[-dir] = old;
+    fillViewer();
+    const x0 = dx || 0;
+    if (!canAnimate) {
+      old.style.transform = 'translateX(' + (-dir * span) + 'px)';
+      next.style.transform = 'none';
+      sideFrames();
+      return;
+    }
+    vBusy = 'slide';
+    const ms = dx ? 300 : 380;
+    const ease = 'cubic-bezier(0.25, 0.9, 0.3, 1)';
+    old.animate([{ transform: 'translateX(' + x0 + 'px)' }, { transform: 'translateX(' + (-dir * span) + 'px)' }],
+      { duration: ms, easing: ease, fill: 'forwards' });
+    const a = next.animate([{ transform: 'translateX(' + (dir * span + x0) + 'px)' }, { transform: 'none' }],
+      { duration: ms, easing: ease });
+    next.style.transform = 'none';
+    const done = function () {
+      vBusy = null;
+      old.getAnimations().forEach(function (an) { an.cancel(); });
+      old.style.transform = 'translateX(' + (-dir * span) + 'px)';
+      sideFrames();
+    };
+    a.finished.then(done, done);
+    vCaption.parentNode.animate([{ opacity: 0, transform: 'translateX(' + dir * 12 + 'px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 280, easing: EASE_UI });
+  }
+
+  // Drag: sideways pages through the photos, down (or up) lets the photo
+  // go and closes, a tap on the photo hides the bar and the caption for
+  // a clean look, and a tap beside it closes.
+  let vDrag = null;
+  function setDrag(dx, dy) {
+    const span = window.innerWidth + SLIDE_GAP;
+    if (vDrag.axis === 'x') {
+      const edge = (dx > 0 && !vSide[-1]) || (dx < 0 && !vSide[1]);
+      const x = edge ? dx * 0.3 : dx;
+      vFrame.style.transform = 'translateX(' + x + 'px)';
+      if (vSide[-1]) vSide[-1].style.transform = 'translateX(' + (x - span) + 'px)';
+      if (vSide[1]) vSide[1].style.transform = 'translateX(' + (x + span) + 'px)';
+      vDrag.x = x;
+    } else {
+      const s = 1 - Math.min(0.25, Math.abs(dy) / 1400);
+      vFrame.style.transform = 'translate(' + (dx * 0.5) + 'px, ' + dy + 'px) scale(' + s + ')';
+      vBack.style.opacity = String(Math.max(0.15, 1 - Math.abs(dy) / 420));
+    }
+  }
+  function settleDrag() {
+    const span = window.innerWidth + SLIDE_GAP;
+    const ease = 'cubic-bezier(0.3, 1.2, 0.5, 1)';
+    [[vFrame, 0], [vSide[-1], -span], [vSide[1], span]].forEach(function (pair) {
+      const f = pair[0];
+      if (!f) return;
+      const from = f.style.transform || 'none';
+      f.style.transform = pair[1] ? 'translateX(' + pair[1] + 'px)' : 'none';
+      if (canAnimate) f.animate([{ transform: from }, { transform: f.style.transform }], { duration: 360, easing: ease });
+    });
+  }
+  vStage.addEventListener('pointerdown', function (e) {
+    if (!vFrame || vBusy || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    vDrag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), axis: null, x: 0,
+      onFrame: vFrame.contains(e.target) || e.target === vFrame, lastX: e.clientX, lastY: e.clientY, lastT: performance.now(), vx: 0, vy: 0 };
+    try { vStage.setPointerCapture(e.pointerId); } catch (err) { /* fine without */ }
+  });
+  vStage.addEventListener('pointermove', function (e) {
+    if (!vDrag || e.pointerId !== vDrag.id) return;
+    const dx = e.clientX - vDrag.x0;
+    const dy = e.clientY - vDrag.y0;
+    const now = performance.now();
+    const dt = Math.max(1, now - vDrag.lastT);
+    vDrag.vx = (e.clientX - vDrag.lastX) / dt;
+    vDrag.vy = (e.clientY - vDrag.lastY) / dt;
+    vDrag.lastX = e.clientX;
+    vDrag.lastY = e.clientY;
+    vDrag.lastT = now;
+    if (!vDrag.axis) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      vDrag.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    }
+    setDrag(dx, dy);
+  });
+  function endPhotoDrag(e) {
+    if (!vDrag || e.pointerId !== vDrag.id) return;
+    const d = vDrag;
+    vDrag = null;
+    const dx = e.clientX - d.x0;
+    const dy = e.clientY - d.y0;
+    if (!d.axis) {
+      // A tap.
+      if (e.type === 'pointercancel') return;
+      if (d.onFrame) photoDlg.classList.toggle('bare');
+      else closeViewer();
+      return;
+    }
+    if (d.axis === 'x') {
+      const dir = dx < 0 ? 1 : -1;
+      if ((Math.abs(dx) > window.innerWidth * 0.18 || Math.abs(d.vx) > 0.45) && vSide[dir] && Math.sign(d.vx || dx) === -dir) {
+        stepPhoto(dir, d.x);
+      } else {
+        settleDrag();
+      }
+      return;
+    }
+    if (Math.abs(dy) > 110 || Math.abs(d.vy) > 0.6) {
+      closeViewer();
+      return;
+    }
+    const from = vFrame.style.transform;
+    vFrame.style.transform = 'none';
+    const o = vBack.style.opacity;
+    vBack.style.opacity = '';
+    if (canAnimate) {
+      vFrame.animate([{ transform: from }, { transform: 'none' }], { duration: 360, easing: 'cubic-bezier(0.3, 1.2, 0.5, 1)' });
+      vBack.animate([{ opacity: o || 1 }, { opacity: 1 }], { duration: 240, easing: EASE_UI });
+    }
+  }
+  vStage.addEventListener('pointerup', endPhotoDrag);
+  vStage.addEventListener('pointercancel', endPhotoDrag);
+  vPrev.addEventListener('click', function () { stepPhoto(-1); });
+  vNext.addEventListener('click', function () { stepPhoto(1); });
+  vClose.addEventListener('click', function () { closeViewer(); });
+  // Back to the map: the marker goes to the fix the photo belongs to and
+  // the map flies in on the photo's own pin.
+  vMap.addEventListener('click', function () {
+    const ph = PHOTOS[vk];
+    const k = vk;
+    closeViewer(function () {
+      if (selectedDay !== null && selectedDay !== ph.day) selectDay(null, 'leave');
+      setIndex(ph.idx, 'select');
+      const z = Math.max(map.getZoom(), 10);
+      const o = overlayInsets();
+      const shift = L.point((o.left - o.right) / 2, (o.top - o.bottom - o.attrib) / 2);
+      const centre = map.unproject(map.project([ph.lat, ph.lon], z).subtract(shift), z);
+      const land = function () {
+        const pin = pinFor[k];
+        if (pin) {
+          const node = pin.marker.getElement();
+          if (node) node.focus({ preventScroll: true });
+          bouncePin(pin);
+        }
+      };
+      if (reduceMotion) { map.setView(centre, z, { animate: false }); land(); return; }
+      map.flyTo(centre, z, { duration: 1.1 });
+      map.once('moveend', function () { setTimeout(land, 80); });
+    });
+  });
+  photoDlg.addEventListener('cancel', function (e) { e.preventDefault(); closeViewer(); });
+  photoDlg.addEventListener('keydown', function (e) {
+    const k = e.key;
+    if (k === 'Escape') { e.preventDefault(); closeViewer(); return; }
+    if (k === 'ArrowRight' || k === 'ArrowLeft') { e.preventDefault(); stepPhoto(k === 'ArrowRight' ? 1 : -1); return; }
+    if (k === 'Home' || k === 'End') {
+      e.preventDefault();
+      const to = k === 'Home' ? 0 : PHOTOS.length - 1;
+      if (to === vk) return;
+      vk = to - (to > vk ? 1 : -1);
+      sideFrames();
+      stepPhoto(to > vk ? 1 : -1);
+      return;
+    }
+    if (k !== 'Tab') return;
+    const stops = Array.prototype.filter.call(photoDlg.querySelectorAll('button'),
+      function (n) { return !n.disabled && n.offsetParent !== null; });
+    if (!stops.length) { e.preventDefault(); return; }
+    const first = stops[0];
+    const last = stops[stops.length - 1];
+    if (e.shiftKey && (document.activeElement === first || !photoDlg.contains(document.activeElement))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  });
+  window.addEventListener('resize', function () {
+    if (!photoDlg.open) return;
+    const span = window.innerWidth + SLIDE_GAP;
+    vStage.querySelectorAll('.v-frame').forEach(function (f) { placeFrame(f, Number(f.dataset.k)); });
+    Object.keys(vSide).forEach(function (d) { if (vSide[d]) vSide[d].style.transform = 'translateX(' + d * span + 'px)'; });
+  });
+
   // Playback says what the marker passes: a province it enters, the high
   // point, the farthest point, and home at the end, in a small label that
   // rides on the marker. One label, reused; a beat that comes while one
@@ -5006,6 +5964,7 @@ html.plotted #plot { display: none; }
       met.push([totals.farthest_idx, function () { return textBeat(FARTHEST, fmtInt(totals.farthest_km) + ' km'); }]);
     }
     if (!late) met.sort(function (a, b) { return a[0] - b[0]; }).forEach(function (m) { beat(m[1]()); });
+    photoPass(from, to);
     if (!canAnimate) return;
     TRIP.nights.forEach(function (spot, k) {
       if (spot.idx <= from || spot.idx > to) return;
@@ -6947,7 +7906,7 @@ html.plotted #plot { display: none; }
     if (d >= 0 && d < TRIP.days.length) selectDay(d, 'step');
   }
   document.addEventListener('keydown', function (e) {
-    if (keysDlg.open || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    if (keysDlg.open || photoDlg.open || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
     const t = e.target;
     if (typingIn(t)) return;
     const k = e.key;
@@ -7082,6 +8041,7 @@ html.plotted #plot { display: none; }
       const node = nightDots[k].getElement();
       if (node) introAnims.push(pop(node, revealAt(spot.idx) * REVEAL_MS));
     });
+    revealPins(function (i) { return revealAt(i) * REVEAL_MS; });
     const startDot = startMarker.getElement();
     const endDot = finishMarker.getElement();
     const startTip = startMarker.getTooltip().getElement();
@@ -7417,6 +8377,7 @@ html.plotted #plot { display: none; }
   // first: whoever sent it meant that place, not the trip from the start.
   const bootLink = plotPage ? { day: null, at: null } : readLink();
   const linked = bootLink.day !== null || bootLink.at !== null;
+  startPins();
   riseSurfaces();
   if (!linked) startReveal();
   render();
