@@ -2120,11 +2120,11 @@ body.mode-temp { --b0: var(--tmp-0); --b1: var(--tmp-1); --b2: var(--tmp-2); --b
 .leaflet-overlay-pane path.dot.b5 { fill: var(--b5); }
 .leaflet-overlay-pane path.dot.bn { fill: var(--no-reading); }
 
-/* Colour by. It changes what the map and the chart show, so it sits at
-   the head of the panel, the first thing under the title on a wide
-   screen and at the top of the open sheet on a phone. */
-#colour { padding: 16px var(--gut) 0; }
-#colour-head { margin: 0 0 8px; }
+/* Why the trip happened, at the head of the panel. */
+#why { padding: 16px var(--gut) 0; }
+#why .section-label { margin: 0 0 6px; }
+#why p:last-child { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text); }
+#why a { color: var(--accent); font-weight: 600; }
 .seg {
   position: relative;
   display: flex;
@@ -2920,19 +2920,9 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
   </button>
 </div>
 <aside id="stats" aria-label="Trip stats">
-  <section id="colour" aria-labelledby="colour-head">
-    <p id="colour-head" class="section-label">Colour by</p>
-    <div class="seg" role="group" aria-labelledby="colour-head">
-      <span class="thumb" aria-hidden="true"></span>
-      <button type="button" data-mode="day" aria-pressed="true">Day</button>
-      <button type="button" data-mode="ele" aria-pressed="false">Elevation</button>
-      <button type="button" data-mode="speed" aria-pressed="false">Speed</button>
-      <button type="button" data-mode="temp" aria-pressed="false">Temperature</button>
-    </div>
-    <p id="legend" class="legend">
-      <span class="lo"></span><span class="vh"> to </span><span class="bar" aria-hidden="true"></span><span class="hi"></span>
-      <span class="none" hidden><i aria-hidden="true"></i>No reading</span>
-    </p>
+  <section id="why" aria-labelledby="why-head">
+    <p id="why-head" class="section-label">Why this trip</p>
+    <p>I drove my dad out to Vancouver, then took the long way home alone, car camping through parts of Canada I'd never seen. Back in Ontario I kept going, hitting a string of provincial parks and rating the campsites in my app, <a href="https://github.com/katsuma0/on-site">ON site</a>. If you're planning a trip, start with the map and follow along.</p>
   </section>
   <section id="daycard" aria-labelledby="dc-kicker dc-title" hidden>
     <div class="dc-top">
@@ -3413,11 +3403,9 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
   // visit; storage can be missing or refuse, and then it is just Day.
   const MODES = ['day', 'ele', 'speed', 'temp'];
   const MODE_KEY = 'roadtrip-colour';
+  // The route is always coloured by day now; an old stored choice goes.
   let colourMode = 'day';
-  try {
-    const kept = window.localStorage.getItem(MODE_KEY);
-    if (MODES.indexOf(kept) > 0) colourMode = kept;
-  } catch (err) { /* private mode or blocked storage */ }
+  try { window.localStorage.removeItem(MODE_KEY); } catch (err) { /* private mode or blocked storage */ }
   // The chart used to keep a choice of reading under this key. Nothing
   // reads it now, so a visitor who had one set is not left carrying it.
   try { window.localStorage.removeItem('roadtrip-chart'); } catch (err) { /* private mode or blocked storage */ }
@@ -6985,78 +6973,6 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
     window.addEventListener('resize', scheduleRender);
   }
 
-  // Colour by. The four buttons, the sliding pill under the pressed one
-  // and the key under them.
-  const segEl = document.querySelector('#colour .seg');
-  const segBtns = Array.prototype.slice.call(segEl.querySelectorAll('button'));
-  const legendEl = document.getElementById('legend');
-  const legendLo = legendEl.querySelector('.lo');
-  const legendHi = legendEl.querySelector('.hi');
-  const legendBar = legendEl.querySelector('.bar');
-  const legendNone = legendEl.querySelector('.none');
-  const MODE_UNIT = { ele: ' m', speed: ' km/h', temp: DEG };
-  segBtns.forEach(function (b) {
-    const m = b.getAttribute('data-mode');
-    if (m !== 'day' && !modeInfo[m].dom) b.hidden = true;
-    b.setAttribute('aria-pressed', m === colourMode ? 'true' : 'false');
-    b.addEventListener('click', function () { setMode(m); });
-  });
-  // The first placement, and any after a change of size, lands at once;
-  // only a change of choice slides.
-  function placeSegThumb(seg, b, still) {
-    if (!b || !b.offsetWidth) return;
-    if (still) seg.classList.add('still');
-    seg.style.setProperty('--x', b.offsetLeft + 'px');
-    seg.style.setProperty('--w', b.offsetWidth + 'px');
-    if (still) { void seg.offsetWidth; seg.classList.remove('still'); }
-  }
-  function placeThumb(still) {
-    placeSegThumb(segEl, segBtns.filter(function (n) { return n.getAttribute('data-mode') === colourMode; })[0], still);
-  }
-  function fillLegend() {
-    let stops;
-    if (colourMode === 'day') {
-      const n = TRIP.days.length;
-      legendLo.textContent = TRIP.days[0].label;
-      legendHi.textContent = TRIP.days[n - 1].label;
-      stops = TRIP.days.map(function (day, d) {
-        return day.color + ' ' + (d / n * 100).toFixed(2) + '% ' + ((d + 1) / n * 100).toFixed(2) + '%';
-      });
-      legendNone.hidden = true;
-    } else {
-      const info = modeInfo[colourMode];
-      legendLo.textContent = fmtInt(info.dom.lo) + MODE_UNIT[colourMode];
-      legendHi.textContent = fmtInt(info.dom.hi) + MODE_UNIT[colourMode];
-      stops = [];
-      for (let k = 0; k < BINS; k++) {
-        stops.push('var(--b' + k + ') ' + (k / BINS * 100).toFixed(2) + '% ' + ((k + 1) / BINS * 100).toFixed(2) + '%');
-      }
-      legendNone.hidden = info.bins.indexOf('bn') < 0;
-    }
-    legendBar.style.background = 'linear-gradient(to right, ' + stops.join(', ') + ')';
-  }
-  fillLegend();
-  placeThumb(true);
-  if (typeof ResizeObserver === 'function') {
-    new ResizeObserver(function () { placeThumb(true); }).observe(segEl);
-  }
-  function setMode(m) {
-    if (m === colourMode || (m !== 'day' && !modeInfo[m].dom)) return;
-    // The route is being drawn on load with the old lines; it finishes
-    // first so the new ones never start half drawn.
-    finishReveal();
-    document.body.classList.remove('mode-' + colourMode);
-    colourMode = m;
-    document.body.classList.add('mode-' + m);
-    try { window.localStorage.setItem(MODE_KEY, m); } catch (err) { /* not kept, still shown */ }
-    segBtns.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-mode') === m ? 'true' : 'false'); });
-    placeThumb(false);
-    fillLegend();
-    rebuildLines(false);
-    drawnW = 0;
-    render();
-  }
-
   // The profile has no words of its own, so a screen reader hears what
   // it shows, the provinces it crosses and its high point.
   (function () {
@@ -8009,10 +7925,10 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
     const phone = getComputedStyle(handle).display !== 'none';
     const daysTable = document.getElementById('days');
     const parts = (phone ? [] : [titleEl]).concat(
-      [document.getElementById('colour')],
+      [document.getElementById('why')].filter(Boolean),
       Array.prototype.slice.call(totalsEl.children),
       [document.getElementById('days-head'), daysTable,
-        document.getElementById('provinces'), document.getElementById('colophon')]
+        document.getElementById('provinces'), document.getElementById('colophon')].filter(Boolean)
     );
     // On a wide screen the card itself has only just begun to rise, so
     // its contents follow a beat behind it.
