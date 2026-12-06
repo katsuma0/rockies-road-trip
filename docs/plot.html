@@ -2123,7 +2123,8 @@ body.mode-temp { --b0: var(--tmp-0); --b1: var(--tmp-1); --b2: var(--tmp-2); --b
 /* Why the trip happened, at the head of the panel. */
 #why { padding: 16px var(--gut) 0; }
 #why .section-label { margin: 0 0 6px; }
-#why p:last-child { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text); }
+#why p:not(.section-label) { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text); }
+#why p.why-note:not(.section-label) { margin-top: 6px; font-size: 12px; color: var(--muted); }
 #why a { color: var(--accent); font-weight: 600; }
 .seg {
   position: relative;

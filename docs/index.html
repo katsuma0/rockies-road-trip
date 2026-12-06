@@ -2123,7 +2123,8 @@ body.mode-temp { --b0: var(--tmp-0); --b1: var(--tmp-1); --b2: var(--tmp-2); --b
 /* Why the trip happened, at the head of the panel. */
 #why { padding: 16px var(--gut) 0; }
 #why .section-label { margin: 0 0 6px; }
-#why p:last-child { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text); }
+#why p:not(.section-label) { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text); }
+#why p.why-note:not(.section-label) { margin-top: 6px; font-size: 12px; color: var(--muted); }
 #why a { color: var(--accent); font-weight: 600; }
 .seg {
   position: relative;
@@ -2921,8 +2922,9 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
 </div>
 <aside id="stats" aria-label="Trip stats">
   <section id="why" aria-labelledby="why-head">
-    <p id="why-head" class="section-label">Why this trip</p>
-    <p>I drove my dad out to Vancouver, then took the long way home alone, car camping through parts of Canada I'd never seen. Back in Ontario I kept going, hitting a string of provincial parks and rating the campsites in my app, <a href="https://github.com/katsuma0/on-site">ON site</a>. If you're planning a trip, start with the map and follow along.</p>
+    <p id="why-head" class="section-label">Summary</p>
+    <p>I drove my dad out to Vancouver, and took the long way home solo, car camping through parts of Canada I'd never visited. Back in Ontario, I visited all the provincial parks I passed by, rating the campsites using my app, <a href="https://github.com/katsuma0/on-site">ON site</a>.</p>
+    <p class="why-note">Drawn using GPS pins from my Garmin inReach 2.</p>
   </section>
   <section id="daycard" aria-labelledby="dc-kicker dc-title" hidden>
     <div class="dc-top">
