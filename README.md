@@ -10,7 +10,7 @@ That reads data/inreach-sep-oct-2026.gpx, prints a table of days, the trip total
 
 ## Deploy
 
-GitHub Pages serves the docs folder from main. In the repo settings under Pages, set the source to "Deploy from a branch", pick main and the /docs folder. Nothing runs on GitHub's side, so commit docs/index.html and docs/photos/ after every rebuild. The only files the page fetches are Leaflet 1.9.4 from cdnjs, OpenStreetMap tiles and the photos in docs/photos/.
+GitHub Pages serves the docs folder from main. In the repo settings under Pages, set the source to "Deploy from a branch", pick main and the /docs folder. Nothing runs on GitHub's side, so commit docs/index.html and docs/photos/ after every rebuild. The only files the page fetches are Leaflet 1.9.4 from cdnjs, the map tiles (OpenStreetMap by default, or OpenTopoMap or Esri imagery if you pick them from the layers button) and the photos in docs/photos/.
 
 ## How the numbers are made
 
