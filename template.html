@@ -1550,6 +1550,9 @@ body.sheet-open.panel-deep #dock::before { opacity: 1; }
 }
 
 @media (max-width: 767px) {
+  /* On a phone the title pill is gone: the map gets the room, and the
+     tab's own title still names the page. */
+  #title { display: none !important; }
   /* With the sheet open the map is about a quarter of the screen and the
      title pill would cover part of the day the user just tapped. The title
      is only a name, so it slides out of the way. */
@@ -6269,7 +6272,9 @@ html.plotted #plot { display: none; }
     let flying = false;
     if (JUMPS[source]) flying = bringIntoView(at);
     // Following, the playback's own frame glides the map instead.
-    else if (source !== 'init' && source !== 'select' && source !== 'link' && !(source === 'play' && following)) {
+    // Playing, the frame's own glide moves the map (playStep), unless
+    // motion is cut down, where the old nudge to the edge stays.
+    else if (source !== 'init' && source !== 'select' && source !== 'link' && !(source === 'play' && (following || !reduceMotion))) {
       map.panInside(at, panPadding());
     }
     if (flying) restHaloLater();
@@ -7625,8 +7630,105 @@ html.plotted #plot { display: none; }
   // only every 120ms: a moveend redraws every route path, which on each
   // frame took a desktop frame past its budget, and the clip area around
   // the view (10% each side) is far more than 120ms of travel.
+  // Without follow, playback keeps the marker on screen with a loose
+  // camera. The marker roams a box in the middle of the open map and the
+  // map stays put; once it leaves the box the map eases toward a point
+  // that itself trails the marker, so a run of tight turns averages out
+  // into one smooth drift instead of a map that twitches with every bend.
+  // The map aims a little ahead of the marker, along its smoothed heading,
+  // so at speed the eased camera does not trail it to the edge.
+  // Only if the marker nears the edge of the open map is it pushed back
+  // in at once.
+  const GLIDE_TAU_MS = 650;
+  const AIM_TAU_MS = 700;
+  const GLIDE_BOX = 0.3;
+  const GLIDE_EDGE_PX = 36;
+  let glideAim = null;
+  let glideVel = L.point(0, 0);
+  let gliding = false;
+  let glideCarry = L.point(0, 0);
+  function glideFrame(dt, t, leapt) {
+    if (leafletZooming || map._animatingZoom || (map._panAnim && map._panAnim._inProgress) ||
+        (map.dragging && map.dragging.moving && map.dragging.moving())) {
+      glideAim = null;
+      return;
+    }
+    const at = trackMarker.getLatLng();
+    const zoom = map.getZoom();
+    const abs = map.project(at, zoom);
+    const size = map.getSize();
+    const o = overlayInsets();
+    const left = o.left;
+    const top = o.top;
+    const right = size.x;
+    const bottom = size.y - o.bottom - o.attrib;
+    const centre = L.point((left + right) / 2, (top + bottom) / 2);
+    const pt = map.latLngToContainerPoint(at);
+    // A leap across a gap, or a marker already off the open map, is put
+    // back in at once; easing across half a country would take seconds.
+    if (leapt || pt.x < left || pt.x > right || pt.y < top || pt.y > bottom) {
+      if (pt.x < left || pt.x > right || pt.y < top || pt.y > bottom) map.panInside(at, panPadding());
+      glideAim = null;
+      gliding = false;
+      return;
+      // (the next frame starts the aim afresh)
+    }
+    if (!glideAim || glideAim.z !== zoom) { glideAim = { p: abs, z: zoom, last: abs }; glideVel = L.point(0, 0); }
+    const ka = 1 - Math.exp(-dt / AIM_TAU_MS);
+    if (dt > 0) glideVel = glideVel.add(abs.subtract(glideAim.last).divideBy(dt).subtract(glideVel).multiplyBy(ka));
+    glideAim.last = abs;
+    // Where the marker will be about one glide from now, on its smoothed
+    // heading, held to a third of the open map so a jump cannot fling it.
+    let lead = glideVel.multiplyBy(GLIDE_TAU_MS);
+    const capX = (size.x - o.left) / 3;
+    const capY = (size.y - o.top - o.bottom - o.attrib) / 3;
+    lead = L.point(Math.max(-capX, Math.min(capX, lead.x)), Math.max(-capY, Math.min(capY, lead.y)));
+    glideAim.p = abs.add(lead);
+    const halfX = (right - left) / 2;
+    const halfY = (bottom - top) / 2;
+    const off = pt.subtract(centre);
+    const outside = Math.abs(off.x) > halfX * GLIDE_BOX || Math.abs(off.y) > halfY * GLIDE_BOX;
+    if (outside) gliding = true;
+    else if (Math.abs(off.x) < halfX * 0.12 && Math.abs(off.y) < halfY * 0.12) gliding = false;
+    let fx = glideCarry.x;
+    let fy = glideCarry.y;
+    if (gliding) {
+      const aimOff = map.latLngToContainerPoint(map.unproject(glideAim.p, zoom)).subtract(centre);
+      const k = 1 - Math.exp(-dt / GLIDE_TAU_MS);
+      fx += aimOff.x * k;
+      fy += aimOff.y * k;
+    }
+    // Never let the marker get closer than the edge margin.
+    const nx = pt.x - fx;
+    const ny = pt.y - fy;
+    if (nx < left + GLIDE_EDGE_PX) fx -= left + GLIDE_EDGE_PX - nx;
+    if (nx > right - GLIDE_EDGE_PX) fx += nx - (right - GLIDE_EDGE_PX);
+    if (ny < top + GLIDE_EDGE_PX) fy -= top + GLIDE_EDGE_PX - ny;
+    if (ny > bottom - GLIDE_EDGE_PX) fy += ny - (bottom - GLIDE_EDGE_PX);
+    const step = L.point(Math.round(fx), Math.round(fy));
+    glideCarry = L.point(fx - step.x, fy - step.y);
+    if (!step.x && !step.y) return;
+    rawPan(step, t);
+  }
+  function rawPan(step, t) {
+    if (typeof map._rawPanBy === 'function') {
+      map._rawPanBy(step);
+      map.fire('move');
+      followMoved = true;
+      if (t - followEndAt > 120) {
+        followEndAt = t;
+        followMoved = false;
+        map.fire('moveend');
+      }
+    } else {
+      map.panBy(step, { animate: false, noMoveStart: true });
+    }
+  }
   function followFrame(dt, t, leapt) {
-    if (!following) return;
+    if (!following) {
+      if (!reduceMotion) glideFrame(dt, t, leapt);
+      return;
+    }
     if (leafletZooming || map._animatingZoom || (map._panAnim && map._panAnim._inProgress) ||
         (map.dragging && map.dragging.moving && map.dragging.moving())) {
       followPrev = null;
