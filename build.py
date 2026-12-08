@@ -607,75 +607,6 @@ def compute(pts, tz, odometer_km=ODOMETER_KM):
             "totals": totals}
 
 
-def add_weather(data, pts, path):
-    """Join the archived readings from tools/fetch_weather.py onto the
-    fixes, days and nights. A missing file just means no weather on the
-    page, so the build still works for anyone without it."""
-    if not os.path.exists(path):
-        return
-    with open(path, encoding="utf-8") as f:
-        wx = json.load(f)
-    fixes = wx["fixes"]
-    descs = []
-    desc_at = {}
-    per_point = []
-    station_hour = []
-    for p in pts:
-        r = fixes.get(str(int(p["t"].timestamp())))
-        if r is None:
-            per_point.append(None)
-            station_hour.append(None)
-            continue
-        station, _km, off, temp, wind, precip, _rh, _hx, _wc, desc = r
-        di = None
-        # Stations without an observer report "NA" rather than leaving it empty.
-        if desc and desc.strip().upper() not in ("NA", "N/A"):
-            di = desc_at.setdefault(desc, len(descs))
-            if di == len(descs):
-                descs.append(desc)
-        per_point.append([temp, wind, precip, di])
-        # One station hour can sit under several fixes ten minutes apart;
-        # keyed so its rain is counted once.
-        station_hour.append((station, int(p["t"].timestamp()) // 3600 + round(off / 60.0)))
-    data["wx"] = per_point
-    data["wx_desc"] = descs
-    data["wx_source"] = {"name": "Environment and Climate Change Canada",
-                         "url": "https://climate.weather.gc.ca/", "licence": wx.get("licence")}
-
-    days = data["days"]
-    for d, day in enumerate(days):
-        idx = [i for i, p in enumerate(data["points"]) if p[5] == d and per_point[i]]
-        temps = [per_point[i][0] for i in idx]
-        winds = [per_point[i][1] for i in idx if per_point[i][1] is not None]
-        rain = {}
-        for i in idx:
-            if per_point[i][2] is not None:
-                rain[station_hour[i]] = per_point[i][2]
-        names = [descs[per_point[i][3]] for i in idx if per_point[i][3] is not None]
-        day["wx"] = None if not temps else {
-            "hi": round(max(temps)), "lo": round(min(temps)),
-            "wind_max": round(max(winds)) if winds else None,
-            "precip_mm": round(sum(rain.values()), 1) if rain else None,
-            "desc": max(set(names), key=names.count) if names else None,
-        }
-
-    # Overnight low: the coldest reading while parked at the spot between
-    # six in the evening and nine in the morning, Toronto time.
-    for spot in data["nights"]:
-        home = pts[spot["idx"]]
-        temps = []
-        for i in range(spot["idx"], len(pts)):
-            if haversine_m(home, pts[i]) > STAY_RADIUS_M:
-                break
-            h = pts[i]["local"].hour
-            if per_point[i] and (h >= 18 or h < 9):
-                temps.append(per_point[i][0])
-        spot["low"] = round(min(temps)) if temps else None
-
-    data["totals"]["wx_fixes"] = sum(1 for w in per_point if w)
-    data["totals"]["wx_stations"] = len(wx["stations"])
-
-
 # A photo with GPS but no zone on its clock is tried against each of these
 # UTC offsets in hours, and takes the one that puts the track nearest it.
 # They are the four Canadian zones the trip crossed, standard and daylight.
@@ -719,7 +650,7 @@ def track_at(pts, t):
 
 def add_photos(data, pts, home, trim_km, path):
     """Pin the photos from tools/photos.py to the route. A missing file
-    means a page without photos, the same as the weather."""
+    means a page without photos."""
     if not os.path.exists(path):
         return
     with open(path, encoding="utf-8") as f:
@@ -840,9 +771,6 @@ def print_summary(data, dropped_dup, dropped_home, trim_km):
         "%s %.0f h" % (p["name"], p["hours"]) for p in data["provinces"]))
     print("province visits in order: " + ", ".join(
         "%s %.0f h" % (v["code"], v["hours"]) for v in data["province_visits"]))
-    if "wx_fixes" in t:
-        print("weather for %d of %d fixes from %d Environment Canada stations" % (
-            t["wx_fixes"], t["points"], t["wx_stations"]))
     print("dropped %d duplicate timestamps and %d points within %.1f km of home" % (
         dropped_dup, dropped_home, trim_km))
     if t["scale"] != 1:
@@ -885,8 +813,6 @@ def main(argv=None):
     ap.add_argument("--plot-out", default=None,
                     help="where plot.html goes (default: beside --out)")
     ap.add_argument("--title", default=DEFAULT_TITLE)
-    ap.add_argument("--weather", default="data/weather.json",
-                    help="archived readings from tools/fetch_weather.py (skipped if missing)")
     ap.add_argument("--photos", default="data/photos.json",
                     help="manifest from tools/photos.py (skipped if missing)")
     ap.add_argument("--trim-home-km", type=float, default=1.5,
@@ -902,7 +828,6 @@ def main(argv=None):
     home = pts[0] if pts else None
     pts, dropped_home = trim_home(pts, args.trim_home_km)
     data = compute(pts, local_zone(), args.odometer_km)
-    add_weather(data, pts, args.weather)
     # The template reads these as meta.thresholds.*, so they stay nested
     # rather than mixed in with the title and zone.
     data["meta"] = {
