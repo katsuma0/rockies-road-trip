@@ -2306,6 +2306,26 @@ body.tiles-raw .leaflet-tile-pane { filter: none; }
   :root:not([data-theme="light"]) body.tiles-raw .leaflet-tile-pane { filter: brightness(0.82) saturate(0.9); }
 }
 body.hide-photos .leaflet-photos-pane { display: none; }
+/* Show photos: a labelled pill under the layers button. */
+.leaflet-bar.photo-bar { border-radius: 999px; }
+.leaflet-bar button.photo-toggle {
+  width: auto;
+  height: 36px;
+  gap: 7px;
+  padding: 0 14px 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 36px;
+  white-space: nowrap;
+}
+.leaflet-bar button.photo-toggle svg { width: 16px; height: 16px; }
+.leaflet-bar button.photo-toggle[aria-pressed="true"] { background: var(--accent); color: #fff; }
+@media (hover: hover) {
+  .leaflet-bar button.photo-toggle[aria-pressed="true"]:hover { background: var(--accent); color: #fff; filter: brightness(1.08); }
+}
+@media (max-width: 767px) {
+  body.sheet-open .photo-bar { visibility: hidden; }
+}
 .layer-btn[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); }
 @media (max-width: 767px) {
   body.sheet-open .layer-bar, body.sheet-open .layer-menu { visibility: hidden; }
@@ -5530,7 +5550,10 @@ html.plotted #plot { display: none; }
     });
   }
   // Playback lifts each photo as the marker drives past it.
+  // Pins used to hop as the marker drove past; they stay still now.
   function photoPass(from, to) {
+    return;
+    // eslint-disable-next-line no-unreachable
     if (!canAnimate || !PHOTOS.length) return;
     const seen = [];
     PHOTOS.forEach(function (ph, k) {
@@ -6022,6 +6045,7 @@ html.plotted #plot { display: none; }
       const centre = map.unproject(map.project([ph.lat, ph.lon], z).subtract(shift), z);
       const land = function () {
         const pin = pinFor[k];
+        if (!photosOn) setPhotos(true, false);
         if (pin) {
           const node = pin.marker.getElement();
           if (node) node.focus({ preventScroll: true });
@@ -7448,11 +7472,12 @@ html.plotted #plot { display: none; }
   const BASE_KEY = 'roadtrip-base';
   const PHOTO_KEY = 'roadtrip-photos';
   let baseId = 'map';
-  let photosOn = true;
+  // Photos start hidden on every visit; the button on the map shows them.
+  let photosOn = false;
   try {
     const kept = window.localStorage.getItem(BASE_KEY);
     if (BASES.some(function (b) { return b.id === kept; })) baseId = kept;
-    if (window.localStorage.getItem(PHOTO_KEY) === 'off') photosOn = false;
+    window.localStorage.removeItem(PHOTO_KEY);
   } catch (err) { /* defaults */ }
   const hasPhotos = !plotPage && (TRIP.photos || []).length > 0;
   function baseLayer(b) {
@@ -7479,7 +7504,11 @@ html.plotted #plot { display: none; }
     photosOn = on;
     document.body.classList.toggle('hide-photos', !on);
     photoInput.checked = on;
-    if (keep) { try { window.localStorage.setItem(PHOTO_KEY, on ? 'on' : 'off'); } catch (err) { /* this visit only */ } }
+    void keep;
+    if (photoToggle) {
+      photoToggle.setAttribute('aria-pressed', on ? 'true' : 'false');
+      photoToggle.querySelector('.txt').textContent = on ? 'Hide photos' : 'Show photos';
+    }
   }
   const LayerBar = L.Control.extend({
     options: { position: 'topright' },
@@ -7573,6 +7602,28 @@ html.plotted #plot { display: none; }
     openMenu(false);
   }, true);
   map.on('resize', function () { if (!layerMenu.hidden) placeMenu(); });
+  // A labelled button under the layers one, so nobody has to go looking
+  // in a menu to find the photos.
+  let photoToggle = null;
+  if (hasPhotos) {
+    const PhotoBar = L.Control.extend({
+      options: { position: 'topright' },
+      onAdd: function () {
+        const box = L.DomUtil.create('div', 'leaflet-bar photo-bar');
+        L.DomEvent.disableClickPropagation(box);
+        L.DomEvent.disableScrollPropagation(box);
+        return box;
+      }
+    });
+    const photoBar = new PhotoBar().addTo(map).getContainer();
+    photoToggle = el('button');
+    photoToggle.type = 'button';
+    photoToggle.className = 'photo-toggle';
+    photoToggle.appendChild(lineIcon('0 0 16 16', ['M2 5.2h2.6L5.8 3.5h4.4l1.2 1.7H14v7.3H2z', 'M8 6.4a2.3 2.3 0 1 0 0 4.6 2.3 2.3 0 1 0 0-4.6z']));
+    photoToggle.appendChild(el('span', 'txt', 'Show photos'));
+    photoToggle.addEventListener('click', function () { setPhotos(!photosOn, true); });
+    photoBar.appendChild(photoToggle);
+  }
   setBase(baseId, false);
   setPhotos(photosOn, false);
 
